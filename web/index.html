@@ -1,0 +1,363 @@
+﻿<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+<title>Ship Merge</title>
+<style>
+*{margin:0;padding:0;box-sizing:border-box;-webkit-tap-highlight-color:transparent;}
+body{background:#0a1628;color:#fff;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;overflow:hidden;height:100vh;display:flex;flex-direction:column;max-width:420px;margin:0 auto;}
+.top{display:flex;justify-content:space-between;align-items:center;padding:10px 12px;background:#111d33;border-bottom:1px solid #1e3355;}
+.cur{color:#ffd700;font-size:15px;font-weight:bold;min-width:80px;}
+.cur.right{text-align:right;}
+.title-box{text-align:center;}
+.title-box h1{font-size:16px;margin:0;}
+.title-box small{color:#4ecdc4;font-size:11px;}
+.lvl-bar{text-align:center;padding:5px;background:#1a2744;color:#8899bb;font-size:12px;}
+.toast{position:fixed;top:50px;left:50%;transform:translateX(-50%);background:rgba(46,204,113,0.95);color:#fff;padding:8px 20px;border-radius:8px;font-weight:bold;font-size:13px;z-index:999;opacity:0;transition:opacity 0.3s;pointer-events:none;white-space:nowrap;}
+.toast.show{opacity:1;}
+.section{padding:6px 12px;}
+.section-label{color:#6688aa;font-size:11px;font-weight:600;margin-bottom:4px;}
+.grid-wrap{display:flex;flex-direction:column;align-items:center;gap:5px;}
+.grid-row{display:flex;gap:5px;}
+.grid-cell{width:80px;height:80px;background:#162035;border:2px solid #1e3050;border-radius:10px;display:flex;flex-direction:column;align-items:center;justify-content:center;cursor:pointer;transition:all 0.15s;user-select:none;}
+.grid-cell:active{transform:scale(0.95);}
+.grid-cell.selected{border-color:#4ecdc4;background:#1a3045;box-shadow:0 0 10px rgba(78,205,196,0.3);}
+.grid-cell.filled{background:#1a2a44;border-color:#2a4466;}
+.grid-cell .emoji{font-size:30px;line-height:1;}
+.grid-cell .lvl{color:#aabbdd;font-size:11px;font-weight:bold;margin-top:2px;}
+.grid-cell .empty{color:#2a3f5e;font-size:24px;}
+.hint{color:#3a5570;font-size:10px;text-align:center;margin-top:4px;}
+.chest-section{padding:6px 12px;min-height:80px;}
+.chest-scroll{display:flex;gap:8px;overflow-x:auto;padding:4px 0;}
+.chest-card{background:#2a1a44;border:1px solid #4a2f76;border-radius:10px;padding:8px 10px;min-width:80px;display:flex;flex-direction:column;align-items:center;flex-shrink:0;}
+.chest-card .cemoji{font-size:26px;}
+.chest-card .timer{color:#ffd700;font-size:14px;font-weight:bold;margin:2px 0;}
+.chest-btn{border:none;color:#fff;font-size:11px;font-weight:bold;padding:4px 10px;border-radius:5px;cursor:pointer;margin-top:3px;}
+.chest-btn.open{background:#4a2f76;}
+.chest-btn.skip{background:#e74c3c;}
+.chest-btn.collect{background:#2ecc71;}
+.track-section{padding:6px 12px;background:#0a2838;border-top:1px solid #1a4060;min-height:80px;}
+.track-scroll{display:flex;gap:8px;overflow-x:auto;padding:4px 0;}
+.track-ship{background:#0d3548;border:1px solid #1a5f78;border-radius:10px;padding:6px 8px;min-width:60px;text-align:center;flex-shrink:0;}
+.track-ship .temoji{font-size:22px;}
+.track-ship .tinfo{color:#6ac5db;font-size:11px;font-weight:bold;}
+.track-ship .tcps{color:#4ecdc4;font-size:10px;}
+.buy-bar{padding:10px 12px 20px;}
+.buy-btn{width:100%;padding:14px;background:#2ecc71;color:#fff;font-size:16px;font-weight:bold;border:none;border-radius:25px;cursor:pointer;transition:background 0.2s;}
+.buy-btn:active{background:#27ae60;}
+.buy-btn.disabled{background:#1a3a2a;cursor:not-allowed;}
+.empty-text{color:#3a5570;font-size:12px;padding:10px 0;}
+</style>
+</head>
+<body>
+
+<div class="top">
+  <div class="cur" id="coins-display">&#x1F4B0; 100</div>
+  <div class="title-box">
+    <h1>&#x2693; SHIP MERGE</h1>
+    <small id="cps-display">0.0 coin/sn</small>
+  </div>
+  <div class="cur right" id="diamonds-display">&#x1F48E; 5</div>
+</div>
+
+<div id="toast" class="toast"></div>
+<div class="lvl-bar" id="lvl-bar">Max Level: 0</div>
+
+<div class="section" style="flex:4;overflow:hidden;">
+  <div class="section-label">&#x1F532; Merge Alani</div>
+  <div class="grid-wrap" id="grid"></div>
+  <div class="hint">Tikla = sec/birlestir &bull; Cift tikla = Track'e gonder</div>
+</div>
+
+<div class="chest-section">
+  <div class="section-label">&#x1F381; Sandiklar (<span id="chest-count">0</span>/3)</div>
+  <div class="chest-scroll" id="chests"></div>
+</div>
+
+<div class="track-section">
+  <div class="section-label">&#x26F5; Track (<span id="track-count">0</span> gemi)</div>
+  <div class="track-scroll" id="track"></div>
+</div>
+
+<div class="buy-bar">
+  <button class="buy-btn" id="buy-btn" onclick="buyShip()">&#x1F6A2; Gemi Satin Al (50 &#x1F4B0;)</button>
+</div>
+
+<script>
+// ========== GAME CONFIG ==========
+const CFG = {
+  ROWS:4, COLS:3, MAX_LVL:20, BASE_COST:50, COST_MULT:1.15,
+  BASE_RATE:1, RATE_MULT:2.0, CHEST_TIME:30, CHEST_SKIP:2,
+  CHEST_OFFSET:2, DROP_CHANCE:0.02, MAX_CHESTS:3,
+};
+const coinRate = l => l<1?0:CFG.BASE_RATE*Math.pow(CFG.RATE_MULT,l-1);
+const shipCost = n => Math.floor(CFG.BASE_COST*Math.pow(CFG.COST_MULT,n));
+const EMOJIS = ['','&#x1F6A3;','&#x1F6F6;','&#x26F5;','&#x1F6A4;','&#x1F6E5;','&#x1F6A2;','&#x1F6F3;','&#x26F4;','&#x1F680;','&#x1F3F4;','&#x1F531;','&#x2693;','&#x1F30A;','&#x1F40B;','&#x1F409;','&#x1F48E;','&#x1F451;','&#x1F31F;','&#x1F525;','&#x1F480;'];
+const shipEmoji = l => EMOJIS[Math.min(l,EMOJIS.length-1)]||'&#x1F6A2;';
+
+// ========== GAME STATE ==========
+let state = {
+  coins: 100,
+  diamonds: 5,
+  grid: [], // 2D array: null or {id, level}
+  track: [], // [{id, level}]
+  chests: [], // [{id, state, remainingSeconds, rewardLevel}]
+  maxLvl: 0,
+  bought: 0,
+  selected: null, // {r, c} or null
+};
+
+let _id = 0;
+const nid = () => 's'+(++_id);
+
+// Init grid
+for(let r=0;r<CFG.ROWS;r++){state.grid[r]=[];for(let c=0;c<CFG.COLS;c++)state.grid[r][c]=null;}
+
+// ========== TOAST ==========
+let toastTimer = null;
+function toast(msg) {
+  const el = document.getElementById('toast');
+  el.textContent = msg;
+  el.classList.add('show');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(()=>el.classList.remove('show'), 2000);
+}
+
+// ========== RECALC MAX LEVEL ==========
+function recalcMax() {
+  let mx = 0;
+  for(let r=0;r<CFG.ROWS;r++) for(let c=0;c<CFG.COLS;c++)
+    if(state.grid[r][c] && state.grid[r][c].level > mx) mx = state.grid[r][c].level;
+  for(const s of state.track) if(s.level > mx) mx = s.level;
+  state.maxLvl = mx;
+}
+
+// ========== BUY SHIP ==========
+function buyShip() {
+  const cost = shipCost(state.bought);
+  if(state.coins < cost) { toast('Yetersiz coin!'); return; }
+  for(let r=0;r<CFG.ROWS;r++) for(let c=0;c<CFG.COLS;c++) {
+    if(!state.grid[r][c]) {
+      state.grid[r][c] = {id:nid(), level:1};
+      state.coins -= cost;
+      state.bought++;
+      recalcMax();
+      render();
+      return;
+    }
+  }
+  toast('Grid dolu!');
+}
+
+// ========== CELL TAP ==========
+function cellTap(r,c) {
+  const ship = state.grid[r][c];
+  const sel = state.selected;
+
+  if(!sel) {
+    if(ship) state.selected = {r,c};
+    render();
+    return;
+  }
+
+  if(sel.r===r && sel.c===c) {
+    state.selected = null;
+    render();
+    return;
+  }
+
+  const ss = state.grid[sel.r][sel.c];
+
+  if(!ship) {
+    // Move to empty cell
+    state.grid[r][c] = ss;
+    state.grid[sel.r][sel.c] = null;
+    state.selected = null;
+    render();
+    return;
+  }
+
+  if(ss.level === ship.level) {
+    // MERGE!
+    const nl = ship.level + 1;
+    if(nl > CFG.MAX_LVL) { toast('Max seviye!'); state.selected=null; render(); return; }
+    state.grid[sel.r][sel.c] = null;
+    state.grid[r][c] = {id:nid(), level:nl};
+    state.selected = null;
+    recalcMax();
+    toast('Merge! Level ' + nl + ' ' + shipEmoji(nl));
+    render();
+  } else {
+    toast('Farkli seviyeler birlestirilemez!');
+    state.selected = {r,c};
+    render();
+  }
+}
+
+// ========== SEND TO TRACK (double click) ==========
+function sendToTrack(r,c) {
+  const s = state.grid[r][c];
+  if(!s) return;
+  state.grid[r][c] = null;
+  state.track.push(s);
+  state.selected = null;
+  recalcMax();
+  toast('Level ' + s.level + ' track\'e gonderildi!');
+  render();
+}
+
+// ========== CHEST FUNCTIONS ==========
+function openChest(id) {
+  const opening = state.chests.find(c=>c.state==='opening');
+  if(opening) { toast('Zaten bir sandik aciliyor!'); return; }
+  const ch = state.chests.find(c=>c.id===id);
+  if(ch && ch.state==='pending') { ch.state='opening'; ch.remainingSeconds=CFG.CHEST_TIME; }
+  render();
+}
+
+function skipChest(id) {
+  if(state.diamonds < CFG.CHEST_SKIP) { toast('Yetersiz elmas!'); return; }
+  const ch = state.chests.find(c=>c.id===id);
+  if(ch && ch.state==='opening') {
+    state.diamonds -= CFG.CHEST_SKIP;
+    ch.state = 'ready';
+    ch.remainingSeconds = 0;
+  }
+  render();
+}
+
+function collectChest(id) {
+  const rl = Math.max(1, state.maxLvl - CFG.CHEST_OFFSET);
+  let placed = false;
+  for(let r=0;r<CFG.ROWS;r++) for(let c=0;c<CFG.COLS;c++) {
+    if(!state.grid[r][c] && !placed) {
+      state.grid[r][c] = {id:nid(), level:rl};
+      placed = true;
+    }
+  }
+  if(!placed) { toast('Grid dolu! Yer ac.'); return; }
+  state.chests = state.chests.filter(c=>c.id!==id);
+  recalcMax();
+  toast('Sandiktan Level ' + rl + ' gemi cikti!');
+  render();
+}
+
+// ========== GAME TICK (every second) ==========
+function gameTick() {
+  // 1. Earn coins from track ships
+  let earned = 0;
+  for(const s of state.track) earned += coinRate(s.level);
+  state.coins += earned;
+
+  // 2. Update chest timers
+  for(const ch of state.chests) {
+    if(ch.state==='opening') {
+      ch.remainingSeconds--;
+      if(ch.remainingSeconds <= 0) { ch.remainingSeconds=0; ch.state='ready'; toast('Sandik hazir!'); }
+    }
+  }
+
+  // 3. Chest drop chance
+  if(state.track.length > 0 && state.chests.length < CFG.MAX_CHESTS) {
+    const chance = 1 - Math.pow(1 - CFG.DROP_CHANCE, state.track.length);
+    if(Math.random() < chance) {
+      state.chests.push({id:nid(), state:'pending', remainingSeconds:CFG.CHEST_TIME, rewardLevel:null});
+      toast('Yeni sandik bulundu!');
+    }
+  }
+
+  render();
+}
+
+// ========== RENDER ==========
+function render() {
+  // Coins & Diamonds
+  document.getElementById('coins-display').innerHTML = '&#x1F4B0; ' + Math.floor(state.coins);
+  document.getElementById('diamonds-display').innerHTML = '&#x1F48E; ' + state.diamonds;
+
+  // CPS
+  let cps = 0;
+  for(const s of state.track) cps += coinRate(s.level);
+  document.getElementById('cps-display').textContent = cps.toFixed(1) + ' coin/sn';
+
+  // Level bar
+  document.getElementById('lvl-bar').innerHTML = 'Max Level: ' + state.maxLvl + ' ' + shipEmoji(state.maxLvl);
+
+  // Grid
+  let gridHtml = '';
+  for(let r=0;r<CFG.ROWS;r++) {
+    gridHtml += '<div class="grid-row">';
+    for(let c=0;c<CFG.COLS;c++) {
+      const cell = state.grid[r][c];
+      const isSel = state.selected && state.selected.r===r && state.selected.c===c;
+      const cls = 'grid-cell' + (isSel?' selected':'') + (cell?' filled':'');
+      gridHtml += '<div class="'+cls+'" onclick="cellTap('+r+','+c+')" ondblclick="sendToTrack('+r+','+c+')">';
+      if(cell) {
+        gridHtml += '<span class="emoji">'+shipEmoji(cell.level)+'</span>';
+        gridHtml += '<span class="lvl">L'+cell.level+'</span>';
+      } else {
+        gridHtml += '<span class="empty">+</span>';
+      }
+      gridHtml += '</div>';
+    }
+    gridHtml += '</div>';
+  }
+  document.getElementById('grid').innerHTML = gridHtml;
+
+  // Chests
+  document.getElementById('chest-count').textContent = state.chests.length;
+  let chHtml = '';
+  if(state.chests.length === 0) {
+    chHtml = '<div class="empty-text">Track\'e gemi gonder, sandik bulmaya basla!</div>';
+  } else {
+    for(const ch of state.chests) {
+      chHtml += '<div class="chest-card">';
+      if(ch.state==='pending') {
+        chHtml += '<div class="cemoji">&#x1F512;</div>';
+        chHtml += '<button class="chest-btn open" onclick="openChest(\''+ch.id+'\')">Ac</button>';
+      } else if(ch.state==='opening') {
+        chHtml += '<div class="cemoji">&#x23F3;</div>';
+        const m = Math.floor(ch.remainingSeconds/60);
+        const s = (ch.remainingSeconds%60).toString().padStart(2,'0');
+        chHtml += '<div class="timer">'+m+':'+s+'</div>';
+        chHtml += '<button class="chest-btn skip" onclick="skipChest(\''+ch.id+'\')">2&#x1F48E; Atla</button>';
+      } else if(ch.state==='ready') {
+        chHtml += '<div class="cemoji">&#x2728;</div>';
+        chHtml += '<button class="chest-btn collect" onclick="collectChest(\''+ch.id+'\')">Topla!</button>';
+      }
+      chHtml += '</div>';
+    }
+  }
+  document.getElementById('chests').innerHTML = chHtml;
+
+  // Track
+  document.getElementById('track-count').textContent = state.track.length;
+  let tHtml = '';
+  if(state.track.length === 0) {
+    tHtml = '<div class="empty-text">Gemilere cift tikla, track\'e gonder!</div>';
+  } else {
+    for(const s of state.track) {
+      tHtml += '<div class="track-ship">';
+      tHtml += '<div class="temoji">'+shipEmoji(s.level)+'</div>';
+      tHtml += '<div class="tinfo">L'+s.level+'</div>';
+      tHtml += '<div class="tcps">+'+coinRate(s.level).toFixed(1)+'/sn</div>';
+      tHtml += '</div>';
+    }
+  }
+  document.getElementById('track').innerHTML = tHtml;
+
+  // Buy button
+  const cost = shipCost(state.bought);
+  const btn = document.getElementById('buy-btn');
+  btn.innerHTML = '&#x1F6A2; Gemi Satin Al (' + cost + ' &#x1F4B0;)';
+  btn.className = 'buy-btn' + (state.coins < cost ? ' disabled' : '');
+}
+
+// ========== START ==========
+render();
+setInterval(gameTick, 1000);
+console.log('Ship Merge baslatildi!');
+</script>
+</body>
+</html>

@@ -1,0 +1,16 @@
+node_modules/
+dist/
+.expo/
+.wrangler/
+__pycache__/
+*.pyc
+
+# gizli bilgiler asla yüklenmez
+.env
+.env.*
+.dev.vars
+
+*.log
+.DS_Store
+Thumbs.db
+fix_image.py

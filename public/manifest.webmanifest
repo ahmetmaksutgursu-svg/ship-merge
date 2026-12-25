@@ -1,0 +1,25 @@
+{
+  "id": "/",
+  "name": "Ship Merge",
+  "short_name": "Ship Merge",
+  "description": "Gemileri birleştir, 100 seviyelik filonu kur ve küresel sıralamada yüksel.",
+  "lang": "tr",
+  "dir": "ltr",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#04122b",
+  "theme_color": "#04122b",
+  "categories": ["games"],
+  "icons": [
+    { "src": "/favicon.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/icon-maskable-192.png", "sizes": "192x192", "type": "image/png", "purpose": "maskable" },
+    { "src": "/icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "screenshots": [
+    { "src": "/ekran-telefon.jpg", "sizes": "780x1688", "type": "image/jpeg", "form_factor": "narrow", "label": "Filonu kur, gemileri piste çıkar" },
+    { "src": "/ekran-bilgisayar.jpg", "sizes": "1280x720", "type": "image/jpeg", "form_factor": "wide", "label": "Bilgisayarda Ship Merge" }
+  ]
+}

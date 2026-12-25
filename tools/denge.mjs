@@ -1,0 +1,52 @@
+// Denge benzetimi: node tools/denge.mjs [50 sonrası fiyat katı]  Altınla elmas ve denizaltı tekliflerinin ilerlemeye etkisini ölçer.
+import fs from 'fs';
+const src = fs.readFileSync(new URL('../src/constants/economy.js', import.meta.url), 'utf8').replace(/LATE_COST = [\d.]+/, (x) => (process.argv[2] ? `LATE_COST = ${process.argv[2]}` : x));
+const E = await import(`data:text/javascript;base64,${Buffer.from(src).toString('base64')}`);
+const rng = (s) => () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+// Elmas geliri: görevlerden saatte ~150, bütün oyuncularda aynı. mode.exchange: gücü yettikçe altınla elmas alıp güçlendirmeye harcar.
+export const run = (mode, seed = 1, hours = 90) => {
+  const rnd = rng(seed), at = {}, counts = {}, taken = {};
+  let ships = [1], coins = 50, gems = 5, top = 1, speed = 0, inc = 0, bought = 0, heat = 0, last = null, shown = 0;
+  const add = (l) => { ships.push(l); for (;;) { ships.sort((a, b) => b - a); const i = ships.findIndex((x, k) => x === ships[k + 1] && x < E.MAX_LEVEL); if (i < 0) break; ships.splice(i, 2, ships[i] + 1); } if (ships[0] > top) { top = ships[0]; at[top] = t; } };
+  let t = 0;
+  for (; t < hours * 3600 && top < E.MAX_LEVEL; t++) {
+    const base = ships.reduce((s, l) => s + E.coinPerSecond(l), 0);
+    coins += base * (speed > 0 ? 2 : 1) * (inc > 0 ? 5 : 1); speed--; inc--;
+    if (t % 24 === 0) gems += 1;
+    if (t % 30 === 29 && ships.length < 10) add(Math.max(1, top - 5));
+    const income = E.fleetIncome(ships, top);
+    heat = mode.flat ? 0 : Math.max(0, heat - 1000 / E.GEM_COOL_MS);
+    // smart: yalnızca elmas getirisinden ucuzken alır; değilse gücü yettiği her an alır
+    if (mode.exchange) for (const [g, min] of [...E.GEM_PACKS].reverse()) { const p = E.goldForGems(min, income, heat); if (coins >= p && (!mode.smart || p / income / g < 40)) { coins -= p; gems += g; bought += g; heat += g; break; } }
+    if (mode.offers && t % 180 === 120) {
+      const s = { maxLevel: top, income, purchaseCounts: counts, gemHeat: heat, coins, diamonds: gems, freeSlots: 10 - ships.length }, o = E.pickOffer(s, last, rnd()); last = o.title; shown++;
+      if (E.canTake(o, s)) { taken[o.title] = (taken[o.title] || 0) + 1; if (o.gold) { coins -= o.gold; gems += o.gems; bought += o.gems; heat += o.gems; } else gems -= o.cost; if (o.speed) speed = Math.max(0, speed) + o.speed / 1e3; if (o.income) inc = Math.max(0, inc) + o.income / 1e3; for (let i = 0; i < o.slots; i++) add(o.cell.level); }
+    }
+    if (inc <= 0 && speed <= 0 && mode.hoard ? gems >= 112 : gems >= (mode.offers ? 28 + 12 : 28)) { if (mode.hoard) { gems -= 112; speed = 600; inc = 600; } else { gems -= 28; speed = 120; inc = 120; } } // 2'şer dk; hoard: en ucuz, 10'ar dakikalık paketler
+    for (let k = 0; k < 5; k++) { // en ucuz ilerleme: güç başına en az altın
+      let best = null;
+      for (let l = 1; l <= top; l++) { if (ships.length >= 10 && !ships.includes(l)) continue; // ızgara doluysa yalnızca birleşecek gemi alınır
+        const c = E.getShipCost(l, counts[l] || 0); if (!best || c / 2 ** l < best.c / 2 ** best.l) best = { l, c }; }
+      if (!best || best.c > coins) break;
+      coins -= best.c; counts[best.l] = (counts[best.l] || 0) + 1; add(best.l);
+    }
+  }
+  return { at, bought, taken, shown, top, end: t };
+};
+const min = (r, l) => (r.at[l] ? (r.at[l] / 60).toFixed(0).padStart(5) : '    -');
+const rows = {
+  'sade': { hoard: 1 }, 'altınla elmas, akıllıca': { hoard: 1, exchange: 1, smart: 1 }, 'altınla elmas, her fırsatta': { hoard: 1, exchange: 1 },
+  'teklifleri alan': { offers: 1 }, 'teklif + akıllı elmas': { offers: 1, exchange: 1, smart: 1 },
+  '(deneme) fiyat hiç artmasaydı, akıllı': { hoard: 1, exchange: 1, smart: 1, flat: 1 },
+};
+const LV = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
+console.log('Seviyeye ulaşma süresi (dk)'.padEnd(38), LV.map((l) => `Lv${l}`.padStart(5)).join(' '), ' alınan elmas (saatte)');
+for (const [n, m] of Object.entries(rows)) { const r = run(m); console.log(n.padEnd(38), LV.map((l) => min(r, l)).join(' '), String(r.bought).padStart(8), `(${(r.bought / (r.end / 3600)).toFixed(0)})`, m.offers ? JSON.stringify(r.taken) : ''); }
+console.log('\nLv  | 5 elmas fiyatı / o seviye gemi fiyatı | gemi teklifleri');
+const fleetOf = (m) => [m, m - 1, m - 2, m - 3, m - 4, m - 5].filter((x) => x > 0);
+for (const m of [3, 10, 20, 30, 40, 50, 60, 80, 100]) { const income = E.fleetIncome(fleetOf(m), m); const c = { [m - 2]: 5, [m - 3]: 5 }; console.log(String(m).padEnd(4), '|', (E.goldForGems(E.GEM_PACKS[0][1], income) / E.getShipCost(m, 0)).toFixed(1).padStart(8), 'gemi |', E.makeOffers({ maxLevel: m, income, purchaseCounts: c }).filter((o) => o.slots).map((o) => `${o.title} ${o.cost}`).join(', ') || '(yok)'); }
+
+// Çarkın bir çevirişi, saniyelik kazanç cinsinden. Maliyet: 5 elmasın altınla alış fiyatı ve aynı elmasla 5x altın düğmesinin getirisi (120 sn).
+console.log('\nLv  | 5 elmasın altın fiyatı (sn) | çarkın altın+güçlendirme getirisi (sn) | geri gelen elmas (maliyet ' + E.SPIN_COST + ')');
+const gemBack = E.SPIN_PRIZES.reduce((s, p) => s + (p.type === 'diamond' ? p.val * p.weight / 100 : 0), 0) + 0.21; // 0.21: aynısı çıkan hazineler
+for (const m of [3, 5, 10, 20, 35, 50, 100]) { const income = E.fleetIncome(fleetOf(m), m); const v = E.SPIN_PRIZES.reduce((s, p) => s + p.weight / 100 * (p.type === 'coin' ? E.spinCoins(p.base, m) / income : p.type === 'income' ? p.val / 1e3 * 4 : p.type === 'speed' ? p.val / 1e3 : 0), 0); console.log(String(m).padEnd(4), '|', String(E.GEM_PACKS[0][1] * 60).padStart(6), '|', v.toFixed(0).padStart(6), '|', gemBack.toFixed(2)); }

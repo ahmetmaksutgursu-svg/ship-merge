@@ -1,0 +1,15 @@
+{
+  "expo": {
+    "name": "Ship Merge",
+    "slug": "ship-merge",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "dark",
+    "splash": { "backgroundColor": "#0a1628" },
+    "android": {
+      "package": "com.shipmerge.game",
+      "screenOrientation": "portrait"
+    },
+    "web": { "bundler": "metro" }
+  }
+}

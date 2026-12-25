@@ -1,0 +1,11 @@
+const GameConfig = {
+  GRID_ROWS: 4, GRID_COLS: 3, MAX_POSSIBLE_SHIP_LEVEL: 20,
+  BASE_SHIP_COST: 50, SHIP_COST_MULTIPLIER: 1.15,
+  BASE_COIN_RATE: 1, COIN_RATE_MULTIPLIER: 2.0,
+  CHEST_TIMER_SECONDS: 30, CHEST_SKIP_DIAMOND_COST: 2, CHEST_LEVEL_OFFSET: 2,
+  CHEST_DROP_CHANCE_PER_SECOND: 0.02, MAX_PENDING_CHESTS: 3,
+  STARTING_COINS: 100, STARTING_DIAMONDS: 5, GAME_TICK_MS: 1000,
+};
+GameConfig.getCoinRate = function(l) { return l < 1 ? 0 : this.BASE_COIN_RATE * Math.pow(this.COIN_RATE_MULTIPLIER, l-1); };
+GameConfig.getShipCost = function(n) { return Math.floor(this.BASE_SHIP_COST * Math.pow(this.SHIP_COST_MULTIPLIER, n)); };
+module.exports = GameConfig;
