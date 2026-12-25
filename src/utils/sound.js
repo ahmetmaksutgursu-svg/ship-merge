@@ -110,11 +110,13 @@ const SOUNDS = {
     [523, 784, 1047].forEach((f) => tone(f, 1.5, 2, 0.2));
     tone(2093, 1.5, 1.6, 0.1, { type: 'sine' });
   },
+  korsan: () => { [196, 185, 147].forEach((f, i) => tone(f, i * 0.2, 0.34, 0.26)); noise(0, 0.5, 0.18, 900, 300); },
+  top: () => { tone(150, 0, 0.16, 0.42, { type: 'sine', to: 55 }); noise(0, 0.1, 0.26, 1500, 400); },
   sonar: () => { [0.22, 0.09, 0.04].forEach((g, i) => tone(880, i * 0.32, 0.5, g, { type: 'sine' })); },
 };
 
 // Titreşim (ms: titre, dur, titre...). iPhone tarayıcıları desteklemez.
-const VIBRATION = { merge: 25, buy: 12, chest: [15, 30, 15], reward: 20, win: [30, 40, 30], error: [40, 50, 40], unlock: [15, 885, 80, 60, 120] };
+const VIBRATION = { merge: 25, buy: 12, top: 15, chest: [15, 30, 15], reward: 20, win: [30, 40, 30], error: [40, 50, 40], unlock: [15, 885, 80, 60, 120] };
 export const canVibrate = typeof navigator !== 'undefined' && !!navigator.vibrate && window.matchMedia('(pointer: coarse)').matches;
 
 export const play = (name) => {

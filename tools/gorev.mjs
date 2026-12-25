@@ -32,6 +32,7 @@ export const run = (seed = 1, hours = 60) => {
     earn(base * (speed > 0 ? 2 : 1) * (inc > 0 ? 5 : 1)); speed--; inc--;
     p.played = t / 60;
     if (t % 30 === 29 && ships.length < 10) { add(Math.max(1, p.maxLevel - 5)); p.chests++; }
+    if (t % 7200 === 3600) { for (const z of E.rollBox(rnd())) { if (z.type === 'coin') earn(E.fleetIncome(ships, p.maxLevel) * z.seconds); else if (z.type === 'diamond') gems += z.val; else if (z.type === 'ship') { if (ships.length < 10) add(Math.max(1, p.maxLevel - z.below)); } else { p.boosts++; if (z.type === 'speed') speed = Math.max(0, speed) + z.val / 1e3; else inc = Math.max(0, inc) + z.val / 1e3; } } } // günlük görev sandığı
     if (t % 7200 === 7199) { p.dailies++; gems += 8; } // günde ~2 saat oynayan
     if (t % 1500 === 1499 && gems >= 6) { gems -= 6; p.spent += 6; p.deals++; p.boosts++; inc = Math.max(0, inc) + 60; }
     if (t % 2400 === 2399) { gems += 5; p.exchange += 5; }
@@ -42,7 +43,7 @@ export const run = (seed = 1, hours = 60) => {
     if (gems >= 10 && turn % 2 === 0) {
       turn++; gems -= E.SPIN_COST; p.spent += E.SPIN_COST; p.spins++;
       let r = rnd() * 100, z = null; for (const x of E.SPIN_PRIZES) { if ((r -= x.weight) < 0) { z = x; break; } }
-      if (!z) p.treasure = Math.min(2, p.treasure + 1); else if (z.type === 'coin') earn(E.spinCoins(z.base, p.maxLevel)); else if (z.type === 'diamond') gems += z.val; else { p.boosts++; if (z.type === 'speed') speed = Math.max(0, speed) + z.val / 1e3; else inc = Math.max(0, inc) + z.val / 1e3; }
+      if (!z) p.treasure += rnd() < (8 - p.treasure) / 8 ? 1 : 0; else if (z.type === 'coin') earn(E.spinCoins(z.base, p.maxLevel)); else if (z.type === 'diamond') gems += z.val; else if (z.type === 'ship') { if (ships.length < 10) add(Math.max(1, p.maxLevel - z.below)); } else { p.boosts++; if (z.type === 'speed') speed = Math.max(0, speed) + z.val / 1e3; else inc = Math.max(0, inc) + z.val / 1e3; }
       if (speed > 0 && inc > 0) p.combo += rnd() < 0.3 ? 1 : 0;
     } else if (gems >= 10 && speed <= 0 && inc <= 0) { turn++; gems -= 10; p.spent += 10; p.boosts += 2; p.combo++; speed = 60; inc = 30; }
     for (let k = 0; k < 5; k++) { // sandıklara bir yer bırakılır, geride takılan gemi temizlenir

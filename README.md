@@ -10,7 +10,12 @@ Aynı gemileri birleştirip 100 seviyelik bir filo kurduğun, tarayıcıda çal�
 
 - 100 farklı gemi: kayıktan "Evrenin Tacı"na kadar, beşerli temalar halinde ([bütün gemiler](tum_gemiler.png))
 - Pistte yüzen gemilerle altın kazanma, sandıklar, güçlendirmeler ve denizaltı teklifleri
-- Şans çarkı, kalıcı bonus veren nadir hazineler, 100. seviyeye kadar süren 21 görev, günlük ödüller
+- Şans çarkı, kalıcı etkisi olan 8 nadir hazine, 100. seviyeye kadar süren 21 görev
+- Her gece yenilenen üç günlük görev ve sandığı, günlük ödüller
+- Beşerli temalara ayrılmış gemi albümü
+- Yeni oyuncuya adım adım giriş rehberi
+- Dokundukça batan korsan gemileri, oyun kapalıyken küçük bir kazanç
+- Filonu resim olarak paylaşma
 - Google ile giriş, cihazlar arası kayıt ve küresel sıralama; istersen misafir olarak da oynanır
 - Ana ekrana uygulama gibi eklenebilir
 

@@ -2,7 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { View, Text, TouchableOpacity } from 'react-native';
 import { Asset } from 'expo-asset';
 import Ico, { ICONS } from './Ico';
-import { ITEMS, formatChance } from '../constants/items';
+import { ITEMS, formatChance, itemText } from '../constants/items';
 import { play } from '../utils/sound';
 
 // Gemi dümeni şeklinde şans çarkı. Oyun yalnızca web'de yayınlandığı için doğrudan SVG kullanır.
@@ -44,7 +44,7 @@ const CSS = `
 
 const REWARD_ICON = { coin: 'altin', diamond: 'elmas', income: 'kese', speed: 'roket' };
 const Icon = ({ reward, s }) => {
-  return <image href={Asset.fromModule(ICONS[REWARD_ICON[reward.type]]).uri} x={-s / 2} y={-s / 2} width={s} height={s} />;
+  return <image href={Asset.fromModule(reward.image || ICONS[REWARD_ICON[reward.type]]).uri} x={-s / 2} y={-s / 2} width={s} height={s} />;
 };
 
 const FILL = {
@@ -229,16 +229,18 @@ export default function SpinWheel({ rewards, diamonds, cost, owned, onStart, onF
 
       <View style={{ alignSelf: 'stretch', marginTop: 14 }}>
         <Text style={{ color: '#fff', fontWeight: '800', fontSize: 14 }}>Hazineler</Text>
-        <Text style={{ color: '#9fb6d6', fontSize: 12, marginTop: 2, marginBottom: 8 }}>Çok nadir çıkar, gemilerinin altınını kalıcı artırır.</Text>
-        <View style={{ flexDirection: 'row', gap: 6 }}>
+        <Text style={{ color: '#9fb6d6', fontSize: 12, marginTop: 2, marginBottom: 8 }}>Çok nadir çıkar, etkisi kalıcıdır.</Text>
+        <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 6 }}>
           {ITEMS.map((it) => {
             const has = owned.includes(it.key);
             return (
-              <View key={it.key} style={{ flex: 1, alignItems: 'center', paddingVertical: 8, paddingHorizontal: 2, borderRadius: 12, borderWidth: 1, borderColor: has ? COLOR.hazine : 'rgba(133,190,240,0.18)', backgroundColor: has ? 'rgba(224,24,159,0.18)' : 'rgba(255,255,255,0.05)' }}>
-                <Ico n={it.key} s={38} style={{ opacity: has ? 1 : 0.4 }} />
-                <Text style={{ color: '#fff', fontSize: 10.5, lineHeight: 13, fontWeight: '700', textAlign: 'center', marginTop: 4, minHeight: 26 }}>{it.name}</Text>
-                <Text style={{ color: '#FFC832', fontSize: 11, fontWeight: '800', marginTop: 3 }}>+%{it.bonus}</Text>
-                <Text style={{ color: has ? COLOR.hazine : '#9fb6d6', fontSize: 11, marginTop: 1 }}>{has ? 'Sende' : formatChance(it.chance)}</Text>
+              <View key={it.key} style={{ width: 'calc(50% - 3px)', flexDirection: 'row', alignItems: 'center', gap: 7, padding: 7, borderRadius: 12, borderWidth: 1, borderColor: has ? COLOR.hazine : 'rgba(133,190,240,0.18)', backgroundColor: has ? 'rgba(224,24,159,0.18)' : 'rgba(255,255,255,0.05)' }}>
+                <Ico n={it.key} s={34} style={{ opacity: has ? 1 : 0.45 }} />
+                <View style={{ flex: 1 }}>
+                  <Text style={{ color: '#fff', fontSize: 11.5, lineHeight: 14, fontWeight: '700' }}>{it.name}</Text>
+                  <Text style={{ color: '#FFC832', fontSize: 11, lineHeight: 14, fontWeight: '700', marginTop: 1 }}>{itemText(it)}</Text>
+                  <Text style={{ color: has ? COLOR.hazine : '#9fb6d6', fontSize: 11, lineHeight: 14, marginTop: 1 }}>{has ? 'Sende' : formatChance(it.chance)}</Text>
+                </View>
               </View>
             );
           })}

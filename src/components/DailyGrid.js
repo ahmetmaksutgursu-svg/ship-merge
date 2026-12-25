@@ -21,7 +21,7 @@ export default function DailyGrid({ rewards, day, isReady, hasClaimed, onClaim }
       {rewards.map((r, i) => {
         const n = i + 1;
         const isToday = n === day && isReady;
-        const isDone = n < day || (n === day && hasClaimed && !isReady);
+        const isDone = n < day || (day === 1 && hasClaimed && !isReady); // day: sıradaki ödül. 30. gün alınınca 1'e döner, yeni tur açılana kadar hepsi alınmış görünür
         return (
           <button key={n} disabled={!isToday} onClick={onClaim} aria-label={`${n}. gün: ${text(r)}${isDone ? ', alındı' : isToday ? ', almak için dokun' : ''}`}
             className={`dg-day${isToday ? ' dg-bugun' : isDone ? ' dg-alindi' : n % 7 === 0 || n === 30 ? ' dg-buyuk' : ''}`}>

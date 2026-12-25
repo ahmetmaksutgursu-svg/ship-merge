@@ -31,5 +31,5 @@ export const QUESTS = [
   { key: 'spent', icon: 'elmas', title: (n) => `Toplam ${nf(n)} elmas harca`, stages: [[25, 2, 50], [150, 5, 300], [300, 8, 1200], [500, 10, 4000], [750, 14, 9000], [1000, 16, 14000], [1500, 22, 22000], [2200, 30, 32000], [3000, 40, 45000]] },
   { key: 'exchange', icon: 'kese', title: (n) => `Altınınla ${n} elmas al`, stages: [[5, 2, 50], [25, 3, 300], [50, 5, 1500], [100, 8, 6000], [150, 10, 12000], [200, 12, 18000], [300, 16, 27000], [450, 22, 40000]] },
   { key: 'combo', icon: 'roket', title: (n) => `5x altın ve 2x hızı ${n} kez birlikte çalıştır`, stages: [[1, 3, 50], [5, 5, 300], [15, 8, 1200], [30, 10, 5000], [50, 12, 10000], [80, 15, 18000], [120, 18, 27000], [165, 22, 34000], [220, 28, 42000]] },
-  { key: 'treasure', icon: 'inci', title: (n) => (n === 1 ? 'Çarktan bir hazine bul' : `Çarktan ${n} farklı hazine bul`), stages: [[1, 20, 2000], [2, 40, 6000]] },
+  { key: 'treasure', icon: 'inci', title: (n) => (n === 1 ? 'Çarktan bir hazine bul' : `Çarktan ${n} farklı hazine bul`), stages: [[1, 20, 2000], [2, 40, 6000], [3, 50, 14000], [4, 80, 30000]] },
 ];

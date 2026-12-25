@@ -15,6 +15,9 @@ export const run = (mode, seed = 1, hours = 90) => {
     if (t % 24 === 0) gems += 1;
     if (t % 30 === 29 && ships.length < 10) add(Math.max(1, top - 5));
     const income = E.fleetIncome(ships, top);
+    if (mode.raid && top >= E.RAID_FROM && t % (E.RAID_EVERY / 1e3) === 200) { const p = E.rollRaid(rnd()); if (p.type === 'coin') coins += income * p.seconds; else if (p.type === 'diamond') gems += p.val; else if (ships.length < 10) add(Math.max(1, top - 3)); }
+    if (mode.awayAt === top && !mode.from) { mode.from = t; coins += E.awayGold(ships, mode.ms); }
+    if (mode.from && t - mode.from === 600) return { top };
     heat = mode.flat ? 0 : Math.max(0, heat - 1000 / E.GEM_COOL_MS);
     // smart: yalnızca elmas getirisinden ucuzken alır; değilse gücü yettiği her an alır
     if (mode.exchange) for (const [g, min] of [...E.GEM_PACKS].reverse()) { const p = E.goldForGems(min, income, heat); if (coins >= p && (!mode.smart || p / income / g < 40)) { coins -= p; gems += g; bought += g; heat += g; break; } }
@@ -37,6 +40,7 @@ const min = (r, l) => (r.at[l] ? (r.at[l] / 60).toFixed(0).padStart(5) : '    -'
 const rows = {
   'sade': { hoard: 1 }, 'altınla elmas, akıllıca': { hoard: 1, exchange: 1, smart: 1 }, 'altınla elmas, her fırsatta': { hoard: 1, exchange: 1 },
   'teklifleri alan': { offers: 1 }, 'teklif + akıllı elmas': { offers: 1, exchange: 1, smart: 1 },
+  'bütün korsanları batıran': { hoard: 1, raid: 1 },
   '(deneme) fiyat hiç artmasaydı, akıllı': { hoard: 1, exchange: 1, smart: 1, flat: 1 },
 };
 const LV = [10, 20, 30, 40, 50, 60, 70, 80, 90, 100];
@@ -46,7 +50,11 @@ console.log('\nLv  | 5 elmas fiyatı / o seviye gemi fiyatı | gemi teklifleri')
 const fleetOf = (m) => [m, m - 1, m - 2, m - 3, m - 4, m - 5].filter((x) => x > 0);
 for (const m of [3, 10, 20, 30, 40, 50, 60, 80, 100]) { const income = E.fleetIncome(fleetOf(m), m); const c = { [m - 2]: 5, [m - 3]: 5 }; console.log(String(m).padEnd(4), '|', (E.goldForGems(E.GEM_PACKS[0][1], income) / E.getShipCost(m, 0)).toFixed(1).padStart(8), 'gemi |', E.makeOffers({ maxLevel: m, income, purchaseCounts: c }).filter((o) => o.slots).map((o) => `${o.title} ${o.cost}`).join(', ') || '(yok)'); }
 
+// Sen yokken kazanç: dönüşten sonraki 10 dakikada kaç seviye atlanır
+console.log('\nLv  | uzak kalmadan | 1 saat | 3 saat | 10 saat (en çok) uzak kalınca, 10 dk sonunda');
+for (const L of [5, 10, 20, 30, 40, 50, 60, 80, 95]) console.log(String(L).padEnd(4), ...[0, 1, 3, 10].map((h) => `+${(run({ hoard: 1, awayAt: L, ms: h * 3600e3 }, 1, 60).top || 100) - L}`.padStart(8)));
+
 // Çarkın bir çevirişi, saniyelik kazanç cinsinden. Maliyet: 5 elmasın altınla alış fiyatı ve aynı elmasla 5x altın düğmesinin getirisi (120 sn).
 console.log('\nLv  | 5 elmasın altın fiyatı (sn) | çarkın altın+güçlendirme getirisi (sn) | geri gelen elmas (maliyet ' + E.SPIN_COST + ')');
-const gemBack = E.SPIN_PRIZES.reduce((s, p) => s + (p.type === 'diamond' ? p.val * p.weight / 100 : 0), 0) + 0.21; // 0.21: aynısı çıkan hazineler
-for (const m of [3, 5, 10, 20, 35, 50, 100]) { const income = E.fleetIncome(fleetOf(m), m); const v = E.SPIN_PRIZES.reduce((s, p) => s + p.weight / 100 * (p.type === 'coin' ? E.spinCoins(p.base, m) / income : p.type === 'income' ? p.val / 1e3 * 4 : p.type === 'speed' ? p.val / 1e3 : 0), 0); console.log(String(m).padEnd(4), '|', String(E.GEM_PACKS[0][1] * 60).padStart(6), '|', v.toFixed(0).padStart(6), '|', gemBack.toFixed(2)); }
+const gemBack = E.SPIN_PRIZES.reduce((s, p) => s + (p.type === 'diamond' ? p.val * p.weight / 100 : 0), 0) + 0.35; // 0.35: aynısı çıkan hazineler
+for (const m of [3, 5, 10, 20, 35, 50, 100]) { const income = E.fleetIncome(fleetOf(m), m); const v = E.SPIN_PRIZES.reduce((s, p) => s + p.weight / 100 * (p.type === 'coin' ? E.spinCoins(p.base, m) / income : p.type === 'income' ? p.val / 1e3 * 4 : p.type === 'speed' ? p.val / 1e3 : p.type === 'ship' ? E.getShipCost(Math.max(1, m - p.below), 0) / income : 0), 0); console.log(String(m).padEnd(4), '|', String(E.GEM_PACKS[0][1] * 60).padStart(6), '|', v.toFixed(0).padStart(6), '|', gemBack.toFixed(2)); }
