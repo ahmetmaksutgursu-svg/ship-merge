@@ -1,0 +1,67 @@
+// Görev benzetimi: node tools/gorev.mjs  Her görevin hangi oyun seviyesinde bittiğini ve elmas gelirini gösterir.
+// Elmas yalnızca görevlerden, çarktan ve günlük ödülden gelir; yarısı çarka, yarısı güçlendirmelere harcanır.
+import fs from 'fs';
+const load = (s) => import(`data:text/javascript;base64,${Buffer.from(s).toString('base64')}`);
+const read = (f) => fs.readFileSync(new URL(`../src/constants/${f}.js`, import.meta.url), 'utf8');
+const E = await load(read('economy'));
+const { QUESTS } = await load(read('quests').replace(/import \{[^}]*\} from '.\/economy';/, `const NUMBER_UNITS = ${JSON.stringify(E.NUMBER_UNITS)}; const MAX_LEVEL = ${E.MAX_LEVEL};`));
+const rng = (s) => () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
+const BIG = 50;
+
+export const run = (seed = 1, hours = 60) => {
+  const rnd = rng(seed), counts = {}, taken = {}, doneAt = {}, rows = {};
+  const p = { maxLevel: 1, merges: 0, bought: 0, earned: 50, chests: 0, fleet: 0, track: 0, playerLevel: 1, spins: 0, boosts: 0, deals: 0, played: 0, dailies: 1, spent: 0, exchange: 0, combo: 0, treasure: 0, income: 0, floor: 0, bigBuy: 0, bigMerge: 0 };
+  let ships = [1], coins = 50, gems = 3, xp = 0, speed = 0, inc = 0, questGems = 0, turn = 0, t = 0;
+  const gainXp = (n) => { xp += n; while (xp >= Math.floor(200 * 1.5 ** (p.playerLevel - 1))) xp -= Math.floor(200 * 1.5 ** (p.playerLevel++ - 1)); };
+  const add = (l) => {
+    ships.push(l);
+    for (;;) {
+      ships.sort((a, b) => b - a);
+      const i = ships.findIndex((x, k) => x === ships[k + 1] && x < E.MAX_LEVEL);
+      if (i < 0) break;
+      gainXp(ships[i] * 10); p.merges++; if (ships[i] >= BIG) p.bigMerge++;
+      ships.splice(i, 2, ships[i] + 1);
+    }
+    p.maxLevel = Math.max(p.maxLevel, ships[0]); p.fleet = Math.max(p.fleet, ships.length); p.track = Math.max(p.track, Math.min(9, ships.length));
+    if (ships.length >= 10) p.floor = Math.max(p.floor, ships[ships.length - 1]);
+  };
+  const earn = (n) => { coins += n; p.earned += n; };
+  for (; t < hours * 3600 && p.maxLevel < E.MAX_LEVEL; t++) {
+    const base = ships.reduce((s, l) => s + E.coinPerSecond(l), 0);
+    p.income = Math.max(p.income, base);
+    earn(base * (speed > 0 ? 2 : 1) * (inc > 0 ? 5 : 1)); speed--; inc--;
+    p.played = t / 60;
+    if (t % 30 === 29 && ships.length < 10) { add(Math.max(1, p.maxLevel - 5)); p.chests++; }
+    if (t % 7200 === 7199) { p.dailies++; gems += 8; } // günde ~2 saat oynayan
+    if (t % 1500 === 1499 && gems >= 6) { gems -= 6; p.spent += 6; p.deals++; p.boosts++; inc = Math.max(0, inc) + 60; }
+    if (t % 2400 === 2399) { gems += 5; p.exchange += 5; }
+    if (t % 5 === 0) for (const q of QUESTS) {
+      const i = taken[q.key] || 0, st = q.stages[i];
+      if (st && p[q.key] >= st[0]) { taken[q.key] = i + 1; gems += st[1]; questGems += st[1]; gainXp(st[2]); if (i + 1 === q.stages.length) doneAt[q.key] = p.maxLevel; }
+    }
+    if (gems >= 10 && turn % 2 === 0) {
+      turn++; gems -= E.SPIN_COST; p.spent += E.SPIN_COST; p.spins++;
+      let r = rnd() * 100, z = null; for (const x of E.SPIN_PRIZES) { if ((r -= x.weight) < 0) { z = x; break; } }
+      if (!z) p.treasure = Math.min(2, p.treasure + 1); else if (z.type === 'coin') earn(E.spinCoins(z.base, p.maxLevel)); else if (z.type === 'diamond') gems += z.val; else { p.boosts++; if (z.type === 'speed') speed = Math.max(0, speed) + z.val / 1e3; else inc = Math.max(0, inc) + z.val / 1e3; }
+      if (speed > 0 && inc > 0) p.combo += rnd() < 0.3 ? 1 : 0;
+    } else if (gems >= 10 && speed <= 0 && inc <= 0) { turn++; gems -= 10; p.spent += 10; p.boosts += 2; p.combo++; speed = 60; inc = 30; }
+    for (let k = 0; k < 5; k++) { // sandıklara bir yer bırakılır, geride takılan gemi temizlenir
+      const low = ships[ships.length - 1]; if (ships.length >= 9 && low < p.maxLevel - 10) { const c = E.getShipCost(low, counts[low] || 0); if (c < coins / 20) { coins -= c; counts[low] = (counts[low] || 0) + 1; p.bought++; add(low); continue; } }
+      let best = null;
+      for (let l = Math.max(1, Math.min(p.maxLevel - 14, ships[ships.length - 1])); l <= Math.max(1, p.maxLevel - 3); l++) { if (ships.length >= (rnd() < 0.02 ? 10 : 9) && !ships.includes(l)) continue; const c = E.getShipCost(l, counts[l] || 0); if (!best || c / 2 ** l < best.c / 2 ** best.l) best = { l, c }; }
+      if (!best || best.c > coins) break;
+      coins -= best.c; counts[best.l] = (counts[best.l] || 0) + 1; p.bought++; if (best.l >= BIG) p.bigBuy++; gainXp(best.l * 5); add(best.l);
+    }
+    if (!rows[p.maxLevel]) rows[p.maxLevel] = { ...p, questGems, t };
+  }
+  return { rows, doneAt, taken, p, questGems, t };
+};
+
+const r = run(Number(process.argv[2]) || 1);
+const LV = [10, 20, 30, 40, 48, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100].filter((l) => r.rows[l]);
+const s = (n) => (n >= 1e6 ? n.toExponential(1) : String(Math.round(n)));
+console.log('seviye'.padEnd(12), LV.map((l) => String(l).padStart(8)).join(''));
+for (const k of [...Object.keys(r.p).filter((x) => x !== 'maxLevel'), 'questGems']) console.log(k.padEnd(12), LV.map((l) => s(r.rows[l][k]).padStart(8)).join(''));
+console.log('\nGörev: aşama sayısı, alınan, bittiği seviye, toplam elmas');
+for (const q of QUESTS) console.log(q.key.padEnd(12), String(q.stages.length).padStart(3), String(r.taken[q.key] || 0).padStart(3), String(r.doneAt[q.key] || '-').padStart(5), String(q.stages.reduce((a, x) => a + x[1], 0)).padStart(6));
+console.log(`\nToplam ${(r.t / 3600).toFixed(1)} saat, görev elması ${r.questGems} (saatte ${(r.questGems / (r.t / 3600)).toFixed(0)})`);

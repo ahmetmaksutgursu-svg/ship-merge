@@ -13,7 +13,7 @@ import Ico from './src/components/Ico';
 import Leaderboard from './src/components/Leaderboard';
 import ToastHost, { toast } from './src/components/Toast';
 import UnlockShow from './src/components/UnlockShow';
-import { QUESTS } from './src/constants/quests';
+import { BIG_LEVEL, QUESTS } from './src/constants/quests';
 import { GEM_COOL_MS, GEM_PACKS, MAX_LEVEL, NUMBER_UNITS, SPIN_COST, SPIN_PRIZES, canTake, coinPerSecond, coinRate, fleetIncome, getLapMs, getShipCost, goldForGems, pickOffer, spinCoins } from './src/constants/economy';
 import { TurnPhone, useSideways } from './src/components/TurnPhone';
 import Panel from './src/components/Panel';
@@ -440,8 +440,9 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
   }, []);
 
   // Görev sayaçları
-  const [stats, setStats] = useState(() => ({ merges: 0, spins: 0, boosts: 0, deals: 0, fleet: 0, track: 0, dailies: 0, spent: 0, exchange: 0, combo: 0, ...from('stats', {}) }));
+  const [stats, setStats] = useState(() => ({ merges: 0, spins: 0, boosts: 0, deals: 0, fleet: 0, track: 0, dailies: 0, spent: 0, exchange: 0, combo: 0, income: 0, floor: 0, bigMerge: 0, ...from('stats', {}) }));
   const bump = (key, n = 1) => setStats(s => ({ ...s, [key]: s[key] + n }));
+  const countMerge = (level) => { bump('merges'); if (level >= BIG_LEVEL) bump('bigMerge'); }; // level: birleşen gemilerin seviyesi
   const spendGems = (n) => { setDiamonds(d => d - n); bump('spent', n); };
 
   // Süreler üst üste eklenir
@@ -835,10 +836,10 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
 
   // "Aynı anda" görevleri için en yüksek değer tutulur (pisteki gemi ızgarada gölge olarak zaten sayılır)
   useEffect(() => {
-    const fleet = grid.filter(s => s && !s.isChest).length;
-    const track = trackShips.length;
-    setStats(s => (fleet > s.fleet || track > s.track ? { ...s, fleet: Math.max(s.fleet, fleet), track: Math.max(s.track, track) } : s));
-  }, [grid, trackShips]);
+    const levels = grid.filter(s => s && !s.isChest).map(s => Number(s.level));
+    const now = { fleet: levels.length, track: trackShips.length, income: Math.floor(income), floor: levels.length === grid.length ? Math.min(...levels) : 0 };
+    setStats(s => (Object.keys(now).some(k => now[k] > s[k]) ? { ...s, ...Object.fromEntries(Object.keys(now).map(k => [k, Math.max(s[k], now[k])])) } : s));
+  }, [grid, trackShips, income]);
 
   // İki güçlendirme birlikte çalışmaya başlayınca sayılır; kayıt yüklenirken zaten çalışıyorsa sayılmaz
   const isCombo = isSpeedBoost && isIncomeBoost;
@@ -848,13 +849,13 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
     wasCombo.current = isCombo;
   }, [isCombo]);
 
-  const questProgress = { ...stats, maxLevel, playerLevel, earned: totalEarnedCoins, chests: chestsOpened, bought: shipsBought, played: Math.floor(clock.played / 60000), treasure: items.length };
-  const questList = QUESTS.map((q, order) => {
+  const questProgress = { ...stats, maxLevel, playerLevel, earned: totalEarnedCoins, chests: chestsOpened, bought: shipsBought, played: Math.floor(clock.played / 60000), treasure: items.length, bigBuy: Object.keys(purchaseCounts).reduce((n, l) => n + (Number(l) >= BIG_LEVEL ? purchaseCounts[l] : 0), 0) };
+  const questList = QUESTS.filter(q => !q.from || topLevel >= q.from).map((q, order) => {
     const claimed = claimedStages[q.key] || 0;
     const done = claimed >= q.stages.length;
     const [target, diamondsReward, xpReward] = q.stages[Math.min(claimed, q.stages.length - 1)];
     const value = questProgress[q.key];
-    return { ...q, order, claimed, done, target, diamondsReward, xpReward, value, ready: !done && value >= target };
+    return { ...q, order, claimed, done, target, diamondsReward, xpReward, value, next: (q.stages[claimed + 1] || [])[0], ready: !done && value >= target };
   }).sort((a, b) => (b.ready - a.ready) || (a.done - b.done) || (a.order - b.order));
 
   const handleClaimQuest = (q) => {
@@ -949,7 +950,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
         setPurchaseCounts(prev => ({ ...prev, [levelToBuy]: (prev[levelToBuy] || 0) + 1 }));
         setShipsBought(prev => prev + 1);
         addXp(lvl * 15);
-        bump('merges');
+        countMerge(lvl);
         const newGrid = [...grid];
         newGrid[mergeIndex] = { ...target, level: lvl + 1 };
         setGrid(newGrid);
@@ -1010,7 +1011,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
                   ng[sIndex] = null;
                   ng[tIndex] = { ...tShip, level: currentLevel + 1 };
                   addXp(currentLevel * 10);
-                  bump('merges');
+                  countMerge(currentLevel);
                   
                   setTimeout(() => {
                     setTrackShips(ts => ts.map(s => s.id === tShip.id ? { ...s, level: currentLevel + 1 } : s));
@@ -1031,7 +1032,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
                 ng[sIndex] = null;
                 ng[tIndex] = { id: Date.now().toString() + Math.random(), level: currentLevel + 1 };
                 addXp(currentLevel * 10);
-                  bump('merges');
+                countMerge(currentLevel);
                 return ng;
               } else {
                 setTimeout(revert, 0); return prev;
@@ -1256,7 +1257,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
                     <View style={styles.shopItemInfo}>
                       <Text style={styles.questTitle}>{q.title(q.target)}</Text>
                       <View style={styles.questBarBg}><View style={[styles.questBarFill, { width: `${pct}%` }, (q.ready || q.done) && { backgroundColor: '#00D150' }]} /></View>
-                      <Text style={styles.questMeta}>{q.done ? 'Tüm aşamalar bitti' : `${fmt(q.value)} / ${q.format ? q.format(q.target) : q.target}   Aşama ${q.claimed + 1}/${q.stages.length}`}</Text>
+                      <Text style={styles.questMeta}>{q.done ? 'Tüm aşamalar bitti' : `${fmt(q.value)} / ${q.format ? q.format(q.target) : q.target}   Aşama\u00a0${q.claimed + 1}/${q.stages.length}${q.next ? `   Sonra\u00a0${q.format ? q.format(q.next) : q.next}` : ''}`}</Text>
                     </View>
                     <TouchableOpacity style={[styles.questBtn, q.ready && { backgroundColor: '#FFC832' }]} onPress={() => handleClaimQuest(q)} disabled={!q.ready}>
                       {q.done ? <Text style={{ fontSize: 20, fontWeight: '900', color: '#3ee07f' }}>✓</Text> : (
