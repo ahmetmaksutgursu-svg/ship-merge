@@ -1,13 +1,19 @@
 // Fiyat ve kazanç hesapları. React'e bağlı değildir; tools/denge.mjs aynı formüllerle dengeyi sınar.
-export const NUMBER_UNITS = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd', 'Td', 'Qd'];
-export const MAX_LEVEL = 100;
-const MID = 50; // ilk filo burada biter; sonrasında tur süresi sabit kalır, fiyat daha yumuşak artar
+export const NUMBER_UNITS = ['', 'K', 'M', 'B', 'T', 'Qa', 'Qi', 'Sx', 'Sp', 'Oc', 'No', 'Dc', 'Ud', 'Dd', 'Td', 'Qd', 'Qt', 'Sd', 'St', 'Od', 'Nd', 'Vg', 'Uv', 'Dv', 'Tv', 'Qv'];
+export const MAX_LEVEL = 200;
+const MID = 50; // ilk filo burada biter; sonrasında fiyat daha yumuşak artar
 const LATE_COST = 2.05;
-// Her seviye bir öncekinin ~2 katı kazandırır, fiyatı ise 2.2 katıdır (50'den sonra LATE_COST): ilerleme yavaşça zorlaşır ama tıkanmaz.
+const FAR = 100; // 100'den sonra fiyat kazançla aynı hızda artar: son 100 seviye uzundur ama tıkanmaz
+const FAR_COST = 2;
+// Her seviye bir öncekinin ~2 katı kazandırır, fiyatı ise 2.2 katıdır (50'den sonra LATE_COST, 100'den sonra FAR_COST): ilerleme yavaşça zorlaşır ama tıkanmaz.
 export const coinRate = (l) => (Number(l) >= 1 ? 5 * Math.pow(2, Number(l) - 1) - 2 : 0);
-export const getLapMs = (l) => 4500 - (2500 * (Math.min(MID, Number(l)) - 1)) / (MID - 1); // Lv.1: 4.5 sn, Lv.50 ve sonrası: 2 sn
-export const coinPerSecond = (l) => coinRate(l) / (getLapMs(l) / 1000);
-export const getShipCost = (level, pCount) => Math.floor(50 * Math.pow(2.2, Math.min(MID, Number(level)) - 1) * Math.pow(LATE_COST, Math.max(0, Number(level) - MID)) * Math.pow(1.15, pCount));
+const rateMs = (l) => 4500 - (2500 * (Math.min(MID, Number(l)) - 1)) / (MID - 1); // kazanç hesabının tur süresi. Lv.1: 4.5 sn, Lv.50 ve sonrası: 2 sn
+export const coinPerSecond = (l) => coinRate(l) / (rateMs(l) / 1000);
+// Pistteki tur süresi. Gemi büyüdükçe kısalır; ayrıca en yüksek geminin her seviye gerisindeki gemi %2,5 daha yavaş yüzer (en çok %36): büyük gemi küçüğü
+// göz önünde geçer, fark abartılı olmaz. Hız kazancı değiştirmez: tur başına ödeme, saniyelik kazanç ile tur süresinin çarpımıdır.
+export const getLapMs = (l, top) => (rateMs(l) - 600 * (Math.max(MID, Number(l)) - MID) / (MAX_LEVEL - MID)) * (1 + Math.min(0.36, 0.025 * Math.max(0, top - l)));
+export const lapPay = (l, top) => coinPerSecond(l) * getLapMs(l, top) / 1000;
+export const getShipCost = (level, pCount) => Math.floor(50 * Math.pow(2.2, Math.min(MID, Number(level)) - 1) * Math.pow(LATE_COST, Math.max(0, Math.min(FAR, Number(level)) - MID)) * Math.pow(FAR_COST, Math.max(0, Number(level) - FAR)) * Math.pow(1.15, pCount));
 
 // Filonun güçlendirmesiz saniyelik kazancı. Gemiler pistte olmasa da sayılır ve en iyi gemiye göre bir taban vardır:
 // gemileri pistten çekerek elmasın fiyatı düşürülemez.
@@ -24,20 +30,31 @@ export const GEM_COOL_MS = 75 * 1000;
 export const gemFactor = (heat) => 1 + heat / 20;
 export const goldForGems = (minutes, income, heat = 0) => Math.ceil(income * 60 * minutes * gemFactor(heat));
 
-// --- Çark --- weight: yüzde şans (hazinelerle birlikte toplam 100). Altın ödülü filoyla büyür (base: Lv.5'teki miktar).
-// Ortalama elmas getirisi SPIN_COST'un çok altında kalmalı, yoksa çark sınırsız elmas kaynağı olur; tools/denge.mjs bunu yazar.
+// --- Elmas turu --- pistteki en yüksek gemi (yalnızca biri) her GEM_LAPS turda elmas getirir: Lv.80'den sonra 1, Bereket Boynuzu hazinesi her seviyede 1 ekler
+export const GEM_LAPS = 25;
+export const GEM_LAP_FROM = 80;
+export const lapGems = (maxLevel, extra = 0) => (maxLevel >= GEM_LAP_FROM ? 1 : 0) + extra;
+// Bu seviyelere ilk kez ulaşınca bir kez verilen elmas
+export const MILESTONES = { 50: 50, 100: 100, 150: 150, 200: 1000 };
+
+// --- Çark --- weight: yüzde şans (toplam 100). treasure: hazine çarkını açar (items.js). Altın ödülü filoyla büyür (base: Lv.5'teki miktar).
+// Geri gelen elmas ile altın ve güçlendirmenin elmas karşılığı birlikte SPIN_COST'un altında kalmalı, yoksa üst üste çeviren kâr eder; tools/denge.mjs bunu yazar.
+// trol: %12 şansla boş ya da martı gelir.
 export const SPIN_COST = 5;
 export const spinCoins = (base, maxLevel) => Math.floor(base * Math.max(1 / 3, coinRate(maxLevel) / coinRate(5)));
 export const SPIN_PRIZES = [
-  { type: 'coin', base: 1500, weight: 19.444, rarity: 'sik' },
-  { type: 'speed', val: 180e3, weight: 1.5, rarity: 'efsane' },
-  { type: 'diamond', val: 3, weight: 18, rarity: 'sik' },
-  { type: 'income', val: 45e3, weight: 7.5, rarity: 'nadir' },
-  { type: 'coin', base: 3000, weight: 21, rarity: 'sik' },
+  { type: 'coin', base: 1500, weight: 21, rarity: 'sik' },
+  { type: 'marti', val: 2, weight: 4, rarity: 'trol' }, // martı elmas kapar
+  { type: 'diamond', val: 3, weight: 15, rarity: 'sik' },
+  { type: 'speed', val: 180e3, weight: 1, rarity: 'efsane' },
+  { type: 'income', val: 45e3, weight: 6.5, rarity: 'nadir' },
+  { type: 'coin', base: 3000, weight: 19, rarity: 'sik' },
   { type: 'diamond', val: 50, weight: 1.5, rarity: 'efsane' },
-  { type: 'speed', val: 45e3, weight: 10, rarity: 'nadir' },
-  { type: 'coin', base: 7500, weight: 12, rarity: 'sik' },
-  { type: 'ship', below: 2, weight: 8, rarity: 'nadir' }, // en yüksek geminin 2 seviye altında bir gemi
+  { type: 'speed', val: 45e3, weight: 9, rarity: 'nadir' },
+  { type: 'bos', weight: 8, rarity: 'trol' }, // eski çizme: hiçbir şey vermez
+  { type: 'coin', base: 7500, weight: 10, rarity: 'sik' },
+  { type: 'ship', below: 2, weight: 3, rarity: 'nadir' }, // üst seviyelerde çarkın en değerli dilimi, artırma; en yüksek geminin 2 seviye altında bir gemi
+  { type: 'treasure', weight: 2, rarity: 'hazine' },
 ];
 
 const pick = (list, rnd) => { let x = rnd * list.reduce((s, p) => s + p.weight, 0); return list.find((p) => (x -= p.weight) < 0) || list[0]; };
@@ -65,7 +82,7 @@ export const AWAY_MAX_MS = 10 * 3600e3;
 export const AWAY_MIN_MS = 5 * 60e3; // bundan kısa ayrılık sayılmaz
 export const awayGold = (levels, ms, bonus = 0) => (ms < AWAY_MIN_MS ? 0 : Math.floor(levels.reduce((s, l) => s + coinPerSecond(l), 0) * (1 + bonus / 100) * AWAY_RATE * Math.min(ms, AWAY_MAX_MS) / 1e3));
 
-// --- Korsan baskını --- kaçırmanın cezası yoktur. seconds: kaç saniyelik kazanç, weight: yüzde şans
+// --- Korsan baskını --- bir kez olsun vurulursa kaçırmanın cezası yoktur. seconds: kaç saniyelik kazanç, weight: yüzde şans
 export const RAID_EVERY = 4 * 60e3;
 export const RAID_STAYS = 16e3;
 export const RAID_HITS = 12; // batırmak için gereken dokunuş
@@ -76,6 +93,51 @@ export const RAID_PRIZES = [
   { type: 'diamond', val: 3, weight: 5 },
 ];
 export const rollRaid = (rnd = Math.random()) => pick(RAID_PRIZES, rnd);
+
+// --- Ziyaretçiler --- süreler oyun saatiyle işler; aynı anda tek olay olur, aralarında en az EVENT_GAP geçer
+export const EVENT_GAP = 15e3;
+export const VISIT_STAYS = 30e3; // cevap beklediği süre
+// Kaşif: elması borç alır, SCOUT_OUT sonra döner. Ortalama 8,5 elmas getirir (10 verilir): elmas kaynağı olmaz, şans oyunudur.
+export const SCOUT_EVERY = 5 * 60e3;
+export const SCOUT_OUT = 2 * 60e3;
+export const SCOUT_COST = 10;
+export const SCOUT_FROM = 5;
+export const rollScout = (rnd = Math.random()) => (rnd < 0.4 ? (rnd < 0.2 ? 17 : 18) : (rnd < 0.7 ? 2 : 3));
+// Korsan kaptan: haraç verilmezse filosu saldırır. Süre bitince batmayan her gemi eldeki altının FLEET_STEAL kadarını çalar.
+export const TAX_EVERY = 10 * 60e3;
+export const TAX_COST = 5;
+export const TAX_FROM = 10;
+export const FLEET_SHIPS = [5, 6];
+export const FLEET_HITS = 4;
+export const FLEET_STAYS = 26e3;
+export const FLEET_STEAL = 0.02;
+export const FLEET_PRIZES = [ // batan her gemiden
+  { type: 'coin', seconds: 15, weight: 72 },
+  { type: 'chest', weight: 18 },
+  { type: 'diamond', val: 1, weight: 10 },
+];
+// Korsan Melih Tuğra: tek başına gelen güçlü korsan. Can çubuğu süre dolmadan bitmezse kazanır: bir gemi batırır (pickVictim), BOSS_TAKES elmas alır,
+// o kadar elmas yoksa altının BOSS_STEAL kadarını çalar. Her BOSS_CYCLE'ın sonunda kalkan kaldırıp yer değiştirir; vuruş yalnızca ilk BOSS_OPEN'da işler.
+// 30 saniyenin 21'i vuruşa açıktır: saniyede ~4,5 dokunuşla yenilir.
+export const BOSS_EVERY = 20 * 60e3;
+export const BOSS_FROM = 15;
+export const BOSS_WAIT = 10e3; // "Savaş" denmezse bu kadar sonra kendisi saldırır
+export const BOSS_STAYS = 30e3;
+export const BOSS_CYCLE = 5e3;
+export const BOSS_OPEN = 3.5e3;
+export const BOSS_HITS = 90;
+export const BOSS_GEMS = 20;
+export const BOSS_TAKES = 5;
+export const BOSS_STEAL = 0.1;
+export const bossTurn = (left) => { const t = Math.max(0, BOSS_STAYS - left); return { isGuarded: t % BOSS_CYCLE >= BOSS_OPEN, spot: Math.floor((t + BOSS_CYCLE - BOSS_OPEN) / BOSS_CYCLE) % 3 }; };
+// Hiç vurulmadan süresi dolan baskın bir gemi batırır. En yüksek seviyedeki gemiler asla seçilmez; onlardan başka gemi yoksa hiçbiri batmaz.
+// ships: ızgaradaki gemiler (sandıksız) -> batacak gemi ya da null
+export const pickVictim = (ships, rnd = Math.random()) => {
+  const top = Math.max(...ships.map((s) => Number(s.level)));
+  const weak = ships.filter((s) => Number(s.level) < top);
+  return weak.length ? weak[Math.floor(rnd * weak.length)] : null;
+};
+export const rollLoot = (rnd = Math.random()) => pick(FLEET_PRIZES, rnd);
 
 // --- Denizaltı teklifleri --- normal fiyatın %40-60 altında. Gemi ve sandıklar oyuncunun o anki market fiyatından hesaplanır.
 const GEM_SECONDS = 24; // 30 sn'lik 5x altın düğmesinde 1 elmasın getirdiği kazanç (sn)

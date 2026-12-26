@@ -11,10 +11,12 @@ import { claimTab, loadSave, ownsTab, writeSave } from './save';
 // Hesabın sunucuda kaydı varsa o hesapla girilen her cihaz ona bağlanır; tek hesap iki ayrı oyun olamaz.
 // Aynı anda tek cihaz oynar: oyun bir cihazda açılınca diğeri son halini kaydedip durur ('taken'), yeni cihaz o kayıtla başlar.
 const KEY = 'shipmerge.bulut.';
-const SAVE_EVERY = 2 * 60 * 1000;
+const SAVE_EVERY = 60 * 1000;
 const UNLINKED_EVERY = 10 * 1000; // canlı bağlantı yokken diğer cihaz bu aralıkla fark edilir
 const LOOK_EVERY = 60 * 1000; // kayıt bu cihazda kapalıyken: hesabın başka cihazda kaydı açıldı mı
 const SMALL = 15 * 1000; // bundan kısa oyun için "hangi kayıt" diye sorulmaz
+const UNSENT = 3 * 60 * 1000; // aniden kapanan cihazın gönderemediği son dakikalar: diğer kayıt her bakımdan ilerideyse sorulmadan o alınır
+const SLEPT = 20 * 1000; // sayaç bu kadar atladıysa cihaz uykudaydı
 const LOCAL_ONLY = ['soundEnabled', 'soundVolume', 'musicEnabled', 'musicVolume', 'vibrationEnabled']; // ses ayarı her cihazda ayrı kalır
 
 export const readCloud = (id) => { try { return JSON.parse(window.localStorage.getItem(KEY + id)) || {}; } catch (e) { return {}; } };
@@ -24,6 +26,8 @@ const turnOff = (id) => { try { window.localStorage.setItem(KEY + id, JSON.strin
 export const forgetCloud = (id) => { try { window.localStorage.removeItem(KEY + id); } catch (e) { /* depolama kapalı */ } };
 
 const played = (d) => (d && d.clock && d.clock.played) || 0;
+// a kaydı b'nin her bakımdan ilerisinde mi
+const isAhead = (a, b) => played(a) >= played(b) && (a.topLevel || 1) >= (b.topLevel || 1) && (a.totalEarnedCoins || 0) >= (b.totalEarnedCoins || 0);
 const newVersion = () => Array.from(crypto.getRandomValues(new Uint8Array(8)), (b) => b.toString(16).padStart(2, '0')).join('');
 const forServer = (d) => { const o = { v: 1, ...d }; LOCAL_ONLY.forEach((k) => delete o[k]); return o; };
 export const adopt = (id, surum, veri) => {
@@ -60,8 +64,9 @@ const check = async (id, data, claim) => {
   if (!s.surum && r.base) { turnOff(id); return { state: 'off' }; }
   if (s.surum && s.surum === r.pending) setBase(id, r.pending, r.pendingPlayed);
   else if (s.surum && s.surum !== r.base) {
-    const hasOwnProgress = !r.base || played(data) - r.basePlayed > SMALL;
-    return { state: hasOwnProgress ? 'conflict' : 'load', surum: s.surum, veri: s.veri };
+    const unsent = r.base ? played(data) - r.basePlayed : Infinity;
+    const isSafe = unsent <= SMALL || (unsent <= UNSENT && isAhead(s.veri, data));
+    return { state: isSafe ? 'load' : 'conflict', surum: s.surum, veri: s.veri };
   }
   const now = readCloud(id);
   if (!claim && now.base && played(data) === now.basePlayed) return { state: 'ok' };
@@ -123,7 +128,9 @@ export function useCloud({ id, active, getData, onLoad, onOff }) {
       return () => { alive = false; clearInterval(timer); document.removeEventListener('visibilitychange', look); };
     }
     let turn = 0;
+    let isSynced = false; // bu oturumda (ya da uykudan sonra) sunucudaki kayıtla en az bir kez karşılaştırıldı
     const apply = (r2) => {
+      isSynced = true;
       if (r2.state === 'load') { adopt(id, r2.surum, r2.veri); f.current.onLoad(id); }
       else if (r2.state === 'off') { set({ status: 'off' }); f.current.onOff(); }
       else set({ status: r2.state, other: r2.state === 'conflict' ? r2 : null });
@@ -141,7 +148,8 @@ export function useCloud({ id, active, getData, onLoad, onOff }) {
       try {
         const res = await inOrder(() => check(id, data, claim));
         if (!alive || n !== turn) return;
-        if (quiet && (res.state === 'load' || res.state === 'conflict')) stopHere(); else apply(res);
+        // Sunucuda yeni kayıt var. Oyunun sahibi bu cihazsa ya da açılıştan beri ilk kez bakılabildiyse o kayıt alınır; değilse diğer cihaz oynuyordur
+        if (quiet && isSynced && !isLinked && (res.state === 'load' || res.state === 'conflict')) stopHere(); else apply(res);
       } catch (e) { if (alive && n === turn) failed(e); }
       clearTimeout(late);
     };
@@ -154,7 +162,7 @@ export function useCloud({ id, active, getData, onLoad, onOff }) {
       try {
         const res = await inOrder(() => push(id, data, keepalive));
         if (!alive || n !== turn) return;
-        if (res === 'moved') { if (!document.hidden) stopHere(); } else if (res === 'off') apply({ state: 'off' }); else set({ status: 'ok' });
+        if (res === 'moved') { if (!document.hidden) stopHere(); } else if (res === 'off') apply({ state: 'off' }); else { isSynced = true; set({ status: 'ok' }); }
       } catch (e) { if (alive && n === turn) failed(e); }
     };
     // --- Canlı bağlantı --- kurulamazsa oyun yine çalışır, diğer cihaz bir sonraki kayıtta fark edilir
@@ -195,10 +203,25 @@ export function useCloud({ id, active, getData, onLoad, onOff }) {
         go(false);
         if (!alive || link !== l) return;
         isLinked = false;
-        retry = setTimeout(() => connect(!hasTaken), Math.min(60, 2 ** ++fails) * 1000);
+        retry = setTimeout(rejoin, Math.min(60, 2 ** ++fails) * 1000);
       });
       link = l;
     });
+    // Kopan bağlantı yenilendi: arada diğer cihazda oynanmış olabilir
+    const rejoin = async () => {
+      const isReady = await connect(!hasTaken);
+      if (alive && isReady && !['checking', 'conflict', 'login', 'taken'].includes(status.current)) compare(false, true);
+    };
+    // Cihaz uykudan döndü, ekran eski hâliyle duruyor: oyun sürmeden sunucuya bakılır. Diğer cihaz oynuyorsa oyun ondan alınmaz
+    const wake = async () => {
+      if (document.hidden || ['conflict', 'login', 'taken'].includes(status.current)) return;
+      const n = ++turn;
+      isSynced = false;
+      status.current = 'checking';
+      set({ status: 'checking' });
+      await connect(false);
+      if (alive && n === turn) compare(false);
+    };
     const begin = async (claim) => {
       const n = ++turn;
       if (!ownsTab()) { set({ status: 'offline' }); return; }
@@ -206,7 +229,14 @@ export function useCloud({ id, active, getData, onLoad, onOff }) {
       const isReady = await connect(true);
       if (alive && n === turn) compare(claim || !isReady);
     };
+    let beat = Date.now();
+    const pulse = setInterval(() => {
+      const slept = Date.now() - beat > SLEPT;
+      beat = Date.now();
+      if (slept) wake();
+    }, 1000);
     const onVisible = () => {
+      beat = Date.now();
       if (!document.hidden) { if (!['conflict', 'taken'].includes(status.current)) { begin(!isStarted); isStarted = true; } return; }
       if (status.current === 'taken') return;
       const l = link;
@@ -220,7 +250,7 @@ export function useCloud({ id, active, getData, onLoad, onOff }) {
     if (isStarted) begin(true);
     let last = Date.now();
     const timer = setInterval(() => {
-      if (document.hidden || (isLinked && Date.now() - last < SAVE_EVERY)) return;
+      if (document.hidden || (isLinked && status.current !== 'offline' && Date.now() - last < SAVE_EVERY)) return;
       last = Date.now();
       save();
     }, UNLINKED_EVERY);
@@ -230,6 +260,7 @@ export function useCloud({ id, active, getData, onLoad, onOff }) {
       alive = false;
       unlink();
       clearInterval(timer);
+      clearInterval(pulse);
       document.removeEventListener('visibilitychange', onVisible);
       window.removeEventListener('pagehide', onLeave);
     };

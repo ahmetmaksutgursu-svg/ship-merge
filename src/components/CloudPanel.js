@@ -25,9 +25,9 @@ const Shell = ({ title, late, children }) => createPortal(
   document.body,
 );
 
-const Choice = ({ title, data, format, onClick }) => (
-  <button className="cp-card" onClick={onClick}>
-    <b>{title}</b>En iyi gemi: Seviye {data.topLevel || 1}<br />Toplam kazanç: {format(data.totalEarnedCoins || 0)} altın<br />Elmas: {data.diamonds}
+const Choice = ({ title, data, format, onClick, isBest }) => (
+  <button className="cp-card" onClick={onClick} style={isBest ? { borderColor: '#FFC832' } : undefined}>
+    <b>{title}{isBest && <span style={{ float: 'right', fontSize: 12, color: '#4be08e' }}>Daha ileride</span>}</b>En iyi gemi: Seviye {data.topLevel || 1}<br />Toplam kazanç: {format(data.totalEarnedCoins || 0)} altın<br />Elmas: {data.diamonds}
   </button>
 );
 
@@ -54,11 +54,18 @@ export function CloudAsk({ account, cloud, onClose }) {
 
 export const CloudChecking = () => <Shell late title="Kaydın denetleniyor…"><p>Diğer cihazındaki ilerlemene bakılıyor.</p></Shell>;
 
-export const CloudConflict = ({ cloud, mine, format }) => (
-  <Shell title="Hangi kayıtla devam edelim?">
-    <p>Bu hesapla başka bir cihazda da oynanmış. Birini seç, bundan sonra iki cihazda da o kayıtla oynarsın.</p>
-    <Choice title="Bu cihaz" data={mine} format={format} onClick={cloud.keepMine} />
-    <Choice title="Diğer cihaz" data={cloud.other.veri} format={format} onClick={cloud.keepOther} />
-    <p className="cp-note">Seçmediğin kayıt silinir, geri alınamaz.</p>
-  </Shell>
-);
+export const CloudConflict = ({ cloud, mine, format }) => {
+  const other = cloud.other.veri;
+  const isOtherBest = (other.totalEarnedCoins || 0) > (mine.totalEarnedCoins || 0);
+  const cards = [
+    <Choice key="bu" title="Bu cihaz" data={mine} format={format} onClick={cloud.keepMine} isBest={!isOtherBest} />,
+    <Choice key="diger" title="Diğer cihaz" data={other} format={format} onClick={cloud.keepOther} isBest={isOtherBest} />,
+  ];
+  return (
+    <Shell title="Hangi kayıtla devam edelim?">
+      <p>Bu hesapla başka bir cihazda da oynanmış. Birini seç, bundan sonra iki cihazda da o kayıtla oynarsın.</p>
+      {isOtherBest ? cards.reverse() : cards}
+      <p className="cp-note">Seçmediğin kayıt silinir, geri alınamaz.</p>
+    </Shell>
+  );
+};

@@ -5,13 +5,14 @@ const load = (s) => import(`data:text/javascript;base64,${Buffer.from(s).toStrin
 const read = (f) => fs.readFileSync(new URL(`../src/constants/${f}.js`, import.meta.url), 'utf8');
 const E = await load(read('economy'));
 const { QUESTS } = await load(read('quests').replace(/import \{[^}]*\} from '.\/economy';/, `const NUMBER_UNITS = ${JSON.stringify(E.NUMBER_UNITS)}; const MAX_LEVEL = ${E.MAX_LEVEL};`));
+const { ITEMS, AGAIN_GEMS } = await load(read('items'));
 const rng = (s) => () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
-const BIG = 50;
+const BIG = 50, HUGE = 100;
 
-export const run = (seed = 1, hours = 60) => {
-  const rnd = rng(seed), counts = {}, taken = {}, doneAt = {}, rows = {};
-  const p = { maxLevel: 1, merges: 0, bought: 0, earned: 50, chests: 0, fleet: 0, track: 0, playerLevel: 1, spins: 0, boosts: 0, deals: 0, played: 0, dailies: 1, spent: 0, exchange: 0, combo: 0, treasure: 0, income: 0, floor: 0, bigBuy: 0, bigMerge: 0 };
-  let ships = [1], coins = 50, gems = 3, xp = 0, speed = 0, inc = 0, questGems = 0, turn = 0, t = 0;
+export const run = (seed = 1, hours = 150) => {
+  const rnd = rng(seed), counts = {}, taken = {}, has = new Set(), doneAt = {}, rows = {};
+  const p = { maxLevel: 1, merges: 0, bought: 0, earned: 50, chests: 0, fleet: 0, track: 0, playerLevel: 1, spins: 0, boosts: 0, deals: 0, played: 0, dailies: 1, spent: 0, exchange: 0, combo: 0, treasure: 0, income: 0, floor: 0, bigBuy: 0, bigMerge: 0, hugeMerge: 0, hugeBuy: 0, lapGems: 0, raids: 0 };
+  let ships = [1], coins = 50, gems = 3, xp = 0, speed = 0, inc = 0, questGems = 0, turn = 0, t = 0, laps = 0;
   const gainXp = (n) => { xp += n; while (xp >= Math.floor(200 * 1.5 ** (p.playerLevel - 1))) xp -= Math.floor(200 * 1.5 ** (p.playerLevel++ - 1)); };
   const add = (l) => {
     ships.push(l);
@@ -19,9 +20,10 @@ export const run = (seed = 1, hours = 60) => {
       ships.sort((a, b) => b - a);
       const i = ships.findIndex((x, k) => x === ships[k + 1] && x < E.MAX_LEVEL);
       if (i < 0) break;
-      gainXp(ships[i] * 10); p.merges++; if (ships[i] >= BIG) p.bigMerge++;
+      gainXp(ships[i] * 10); p.merges++; if (ships[i] >= BIG) p.bigMerge++; if (ships[i] >= HUGE) p.hugeMerge++;
       ships.splice(i, 2, ships[i] + 1);
     }
+    for (let l = p.maxLevel + 1; l <= ships[0]; l++) gems += E.MILESTONES[l] || 0;
     p.maxLevel = Math.max(p.maxLevel, ships[0]); p.fleet = Math.max(p.fleet, ships.length); p.track = Math.max(p.track, Math.min(9, ships.length));
     if (ships.length >= 10) p.floor = Math.max(p.floor, ships[ships.length - 1]);
   };
@@ -31,6 +33,10 @@ export const run = (seed = 1, hours = 60) => {
     p.income = Math.max(p.income, base);
     earn(base * (speed > 0 ? 2 : 1) * (inc > 0 ? 5 : 1)); speed--; inc--;
     p.played = t / 60;
+    const per = E.lapGems(p.maxLevel, has.has('boynuz') ? 1 : 0); // elmas turu
+    if (per && (laps += (speed > 0 ? 2 : 1) * 1000 / E.getLapMs(p.maxLevel, p.maxLevel)) >= E.GEM_LAPS) { laps -= E.GEM_LAPS; gems += per; p.lapGems += per; }
+    if (t % 480 === 479) p.raids++; // korsanların yarısı batırılır
+    if (t % 1200 === 900 && p.maxLevel >= E.BOSS_FROM) gems += rnd() < 0.6 ? E.BOSS_GEMS : -Math.min(gems, E.BOSS_TAKES); // Melih Tuğra on savaşın altısında yenilir
     if (t % 30 === 29 && ships.length < 10) { add(Math.max(1, p.maxLevel - 5)); p.chests++; }
     if (t % 7200 === 3600) { for (const z of E.rollBox(rnd())) { if (z.type === 'coin') earn(E.fleetIncome(ships, p.maxLevel) * z.seconds); else if (z.type === 'diamond') gems += z.val; else if (z.type === 'ship') { if (ships.length < 10) add(Math.max(1, p.maxLevel - z.below)); } else { p.boosts++; if (z.type === 'speed') speed = Math.max(0, speed) + z.val / 1e3; else inc = Math.max(0, inc) + z.val / 1e3; } } } // günlük görev sandığı
     if (t % 7200 === 7199) { p.dailies++; gems += 8; } // günde ~2 saat oynayan
@@ -43,7 +49,7 @@ export const run = (seed = 1, hours = 60) => {
     if (gems >= 10 && turn % 2 === 0) {
       turn++; gems -= E.SPIN_COST; p.spent += E.SPIN_COST; p.spins++;
       let r = rnd() * 100, z = null; for (const x of E.SPIN_PRIZES) { if ((r -= x.weight) < 0) { z = x; break; } }
-      if (!z) p.treasure += rnd() < (8 - p.treasure) / 8 ? 1 : 0; else if (z.type === 'coin') earn(E.spinCoins(z.base, p.maxLevel)); else if (z.type === 'diamond') gems += z.val; else if (z.type === 'ship') { if (ships.length < 10) add(Math.max(1, p.maxLevel - z.below)); } else { p.boosts++; if (z.type === 'speed') speed = Math.max(0, speed) + z.val / 1e3; else inc = Math.max(0, inc) + z.val / 1e3; }
+      if (!z || z.type === 'treasure') { let x = rnd() * 100; const it = ITEMS.find((i) => (x -= i.chance) < 0) || ITEMS[0]; if (has.has(it.key)) gems += AGAIN_GEMS; else { has.add(it.key); p.treasure++; } } else if (z.type === 'coin') earn(E.spinCoins(z.base, p.maxLevel)); else if (z.type === 'marti') gems = Math.max(0, gems - z.val); else if (z.type === 'bos') { /* çizme */ } else if (z.type === 'diamond') gems += z.val; else if (z.type === 'ship') { if (ships.length < 10) add(Math.max(1, p.maxLevel - z.below)); } else { p.boosts++; if (z.type === 'speed') speed = Math.max(0, speed) + z.val / 1e3; else inc = Math.max(0, inc) + z.val / 1e3; }
       if (speed > 0 && inc > 0) p.combo += rnd() < 0.3 ? 1 : 0;
     } else if (gems >= 10 && speed <= 0 && inc <= 0) { turn++; gems -= 10; p.spent += 10; p.boosts += 2; p.combo++; speed = 60; inc = 30; }
     for (let k = 0; k < 5; k++) { // sandıklara bir yer bırakılır, geride takılan gemi temizlenir
@@ -51,7 +57,7 @@ export const run = (seed = 1, hours = 60) => {
       let best = null;
       for (let l = Math.max(1, Math.min(p.maxLevel - 14, ships[ships.length - 1])); l <= Math.max(1, p.maxLevel - 3); l++) { if (ships.length >= (rnd() < 0.02 ? 10 : 9) && !ships.includes(l)) continue; const c = E.getShipCost(l, counts[l] || 0); if (!best || c / 2 ** l < best.c / 2 ** best.l) best = { l, c }; }
       if (!best || best.c > coins) break;
-      coins -= best.c; counts[best.l] = (counts[best.l] || 0) + 1; p.bought++; if (best.l >= BIG) p.bigBuy++; gainXp(best.l * 5); add(best.l);
+      coins -= best.c; counts[best.l] = (counts[best.l] || 0) + 1; p.bought++; if (best.l >= BIG) p.bigBuy++; if (best.l >= HUGE) p.hugeBuy++; gainXp(best.l * 5); add(best.l);
     }
     if (!rows[p.maxLevel]) rows[p.maxLevel] = { ...p, questGems, t };
   }
@@ -59,10 +65,10 @@ export const run = (seed = 1, hours = 60) => {
 };
 
 const r = run(Number(process.argv[2]) || 1);
-const LV = [10, 20, 30, 40, 48, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100].filter((l) => r.rows[l]);
+const LV = [10, 20, 30, 40, 48, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 110, 120, 130, 140, 150, 160, 170, 180, 190, 200].filter((l) => r.rows[l]);
 const s = (n) => (n >= 1e6 ? n.toExponential(1) : String(Math.round(n)));
-console.log('seviye'.padEnd(12), LV.map((l) => String(l).padStart(8)).join(''));
-for (const k of [...Object.keys(r.p).filter((x) => x !== 'maxLevel'), 'questGems']) console.log(k.padEnd(12), LV.map((l) => s(r.rows[l][k]).padStart(8)).join(''));
+console.log('seviye'.padEnd(12), LV.map((l) => String(l).padStart(7)).join(''));
+for (const k of [...Object.keys(r.p).filter((x) => x !== 'maxLevel'), 'questGems']) console.log(k.padEnd(12), LV.map((l) => s(r.rows[l][k]).padStart(7)).join(''));
 console.log('\nGörev: aşama sayısı, alınan, bittiği seviye, toplam elmas');
 for (const q of QUESTS) console.log(q.key.padEnd(12), String(q.stages.length).padStart(3), String(r.taken[q.key] || 0).padStart(3), String(r.doneAt[q.key] || '-').padStart(5), String(q.stages.reduce((a, x) => a + x[1], 0)).padStart(6));
 console.log(`\nToplam ${(r.t / 3600).toFixed(1)} saat, görev elması ${r.questGems} (saatte ${(r.questGems / (r.t / 3600)).toFixed(0)})`);

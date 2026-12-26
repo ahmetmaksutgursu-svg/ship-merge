@@ -12,11 +12,11 @@ const CSS = `
 .al-top h3 { margin: 0; font-size: 15.5px; font-weight: 800; color: #fff } .al-top h3 small { margin-left: 7px; font-size: 12px; font-weight: 600; color: #a9bddb; font-variant-numeric: tabular-nums }
 .al-odul { display: inline-flex; align-items: center; gap: 4px; font-size: 13px; font-weight: 700; color: #a9bddb } .al-ok { color: #4be08e }
 .pn .al-al { padding: 7px 14px; font-size: 13.5px }
-.al-row { display: grid; grid-template-columns: repeat(5, 1fr); gap: 6px; margin-top: 8px }
-.pn .al-ship { position: relative; display: flex; align-items: center; justify-content: center; aspect-ratio: 3 / 4; padding: 13px 2px 3px; border-radius: 12px; background: radial-gradient(circle at 50% 45%, #2f7fb8, #123a68); box-shadow: inset 0 1px 0 rgba(255,255,255,.14) }
+.al-row { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 6px; margin-top: 8px }
+.pn .al-ship { position: relative; display: block; width: 100%; min-width: 0; height: 0; padding: 0 0 133%; border-radius: 12px; background: radial-gradient(circle at 50% 45%, #2f7fb8, #123a68); box-shadow: inset 0 1px 0 rgba(255,255,255,.14) }
 .pn .al-ship:hover:enabled { filter: brightness(1.12) }
 .pn .al-ship:disabled { background: rgba(120,165,215,.2); cursor: default }
-.al-ship img { max-width: 100%; max-height: 100%; object-fit: contain } .al-ship:disabled img { filter: brightness(0); opacity: .5 }
+.al-ship img { position: absolute; left: 2px; top: 13px; width: calc(100% - 4px); height: calc(100% - 16px); object-fit: contain } .al-ship:disabled img { filter: brightness(0); opacity: .5 }
 .al-ship span { position: absolute; top: 3px; left: 6px; font-size: 10.5px; font-weight: 800; color: #ffe08a } .al-ship:disabled span { color: #a9bddb }
 .al-big { position: absolute; inset: 0; z-index: 2; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 4px; padding: 20px; background: radial-gradient(circle at 50% 42%, #1f6fa8, #0a1833 72%); text-align: center; animation: al-in .18s ease-out }
 .al-big img { height: min(46vh, 330px); max-width: 80%; object-fit: contain; filter: drop-shadow(0 14px 18px rgba(0,0,0,.45)) }
@@ -25,6 +25,7 @@ const CSS = `
 @media (prefers-reduced-motion: reduce) { .al-big { animation: none } }
 `;
 
+// Resim kutunun içinde serbest durur (absolute): Safari kutuyu resmin gerçek boyuna göre büyütüp albümü sağa taşırıyordu.
 // images: seviye -> resim. Resimler yalnızca ekrana girince iner; bulunmayan geminin gölgesi görünür, adı gizli kalır.
 export default function Album({ images, topLevel, taken, rate, onClaim, onShare }) {
   const [open, setOpen] = useState(null); // { level, name, theme }

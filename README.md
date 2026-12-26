@@ -1,6 +1,6 @@
 # Ship Merge
 
-Aynı gemileri birleştirip 100 seviyelik bir filo kurduğun, tarayıcıda çalışan Türkçe oyun.
+Aynı gemileri birleştirip 200 seviyelik bir filo kurduğun, tarayıcıda çalışan Türkçe oyun.
 
 **Oyna:** https://ahmetmaksutgursu.online (telefon ve bilgisayar, indirmeden, ücretsiz)
 
@@ -8,12 +8,16 @@ Aynı gemileri birleştirip 100 seviyelik bir filo kurduğun, tarayıcıda çal�
 
 ## Özellikler
 
-- 100 farklı gemi: kayıktan "Evrenin Tacı"na kadar, beşerli temalar halinde ([bütün gemiler](tum_gemiler.png))
+- 200 farklı gemi: kayıktan "Okyanusların Hükümdarı"na kadar, beşerli temalar halinde ([bütün gemiler](tum_gemiler.png))
 - Pistte yüzen gemilerle altın kazanma, sandıklar, güçlendirmeler ve denizaltı teklifleri
-- Şans çarkı, kalıcı etkisi olan 8 nadir hazine, 100. seviyeye kadar süren 21 görev
+- Tek tek ya da beşli çevrilen şans çarkı, kalıcı etkisi olan 13 hazinenin çıktığı ikinci çark, 200. seviyeye kadar süren 24 görev
 - Her gece yenilenen üç günlük görev ve sandığı, günlük ödüller
 - Beşerli temalara ayrılmış gemi albümü
+- 80. seviyeden sonra en yüksek geminin her 25 turunda elmas
+- Elmasla alınan 5 deniz teması (Galaksi Okyanusu, Volkanın Kalbi, Mehtap, Buzul Denizi, Günbatımı Körfezi): bütün ekranı değiştirir, kalıcı avantaj verir
 - Yeni oyuncuya adım adım giriş rehberi
+- Elmas borç isteyen Keşifçi Oruçhan, haraç isteyen Kaptan Demirkanca ve filosu
+- 20 dakikada bir gelen güçlü rakip Korsan Melih Tuğra: yenersen 20 elmas, yenilirsen bir gemin gider
 - Dokundukça batan korsan gemileri, oyun kapalıyken küçük bir kazanç
 - Filonu resim olarak paylaşma
 - Google ile giriş, cihazlar arası kayıt ve küresel sıralama; istersen misafir olarak da oynanır
@@ -53,4 +57,4 @@ node tools/denge.mjs
 
 ## Kullanılanlar
 
-React Native Web ve Expo (oyun), Cloudflare Workers ve D1 (sunucu), Python ile NumPy, OpenCV ve Pillow (11-29, 31-34, 36-39, 41-44, 46-49 ve 51-100 arası gemilerin çizimi).
+React Native Web ve Expo (oyun), Cloudflare Workers ve D1 (sunucu), Python ile NumPy, OpenCV ve Pillow (11-29, 31-34, 36-39, 41-44, 46-49 ve 51-200 arası gemilerin çizimi).

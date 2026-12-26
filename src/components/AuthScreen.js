@@ -153,7 +153,7 @@ export default function AuthScreen({ visible, startView = 'menu', player, backgr
           <Text style={{ color: '#fff', fontSize: 38, fontWeight: '900', letterSpacing: 2, marginTop: 6, textShadowColor: '#04122b', textShadowRadius: 10, textShadowOffset: { width: 0, height: 3 } }}>
             SHIP <Text style={{ color: '#FFC832' }}>MERGE</Text>
           </Text>
-          <Text style={{ color: '#e6eefb', fontSize: 15, textAlign: 'center', marginTop: 2 }}>Gemileri birleştir, 100 seviyelik filonu kur.</Text>
+          <Text style={{ color: '#e6eefb', fontSize: 15, textAlign: 'center', marginTop: 2 }}>Gemileri birleştir, 200 seviyelik filonu kur.</Text>
 
           <View style={{ width: '100%', maxWidth: 360, backgroundColor: 'rgba(8,24,52,0.92)', borderRadius: 22, borderWidth: 1.5, borderColor: 'rgba(0,229,255,0.5)', padding: 20, marginTop: 14, alignItems: 'center' }}>
             <Text style={{ color: '#00E5FF', fontSize: 18, fontWeight: '900' }}>{title}</Text>

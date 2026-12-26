@@ -1,6 +1,7 @@
 import React, { useEffect, useRef } from 'react';
 import { Image } from 'react-native';
 import { createPortal } from 'react-dom';
+import Ico from './Ico';
 import { play } from '../utils/sound';
 
 // Bir seviyeye ilk kez ulaşınca: iki eski gemi dönerek çarpışır, yenisi ortaya çıkar. Zamanlar 'unlock' sesiyle eşleşir (çarpışma 0,9. sn).
@@ -31,11 +32,12 @@ const CSS = `
 .us-new { width: 180px; height: 180px; animation: us-pop .6s .92s ease-out both }
 .us-new > div { animation: us-bob 1.6s 1.5s ease-in-out infinite }
 .us-spark { width: 10px; height: 10px; border-radius: 50%; opacity: 0; animation: us-spark .95s .9s cubic-bezier(.1,.7,.4,1) forwards }
+.us-odul { display: flex; align-items: center; gap: 7px; margin-top: 12px; padding: 7px 18px; border-radius: 99px; background: rgba(125,255,176,.14); box-shadow: inset 0 0 0 1.5px #4be08e; font-size: 20px; font-weight: 900; color: #9dffc6; animation-delay: 1.6s !important }
 .us-t { animation: us-text .4s 1.2s cubic-bezier(.2,1.4,.5,1) both }
 `;
 const COLORS = ['#ffd84d', '#5ce1ff', '#ffffff', '#ff8a4d'];
 
-export default function UnlockShow({ level, oldImage, newImage, income, onDone }) {
+export default function UnlockShow({ level, oldImage, newImage, income, gems, lapText, isLast, onDone }) {
   const done = useRef(onDone);
   done.current = onDone;
   const openedAt = useRef(Date.now());
@@ -58,9 +60,11 @@ export default function UnlockShow({ level, oldImage, newImage, income, onDone }
         <div className="us-new"><div><Image source={newImage} resizeMode="contain" style={{ width: 180, height: 180 }} /></div></div>
         <div className="us-flash" />
       </div>
-      <div className="us-t" style={{ fontSize: 30, fontWeight: 900, color: '#ffd84d', letterSpacing: 1.5, marginTop: 12, textShadow: '0 3px 0 #5a3608' }}>YENİ GEMİ!</div>
+      <div className="us-t" style={{ fontSize: 30, fontWeight: 900, color: '#ffd84d', letterSpacing: 1.5, marginTop: 12, textShadow: '0 3px 0 #5a3608' }}>{isLast ? 'SON GEMİ!' : 'YENİ GEMİ!'}</div>
       <div className="us-t" style={{ fontSize: 21, fontWeight: 900, marginTop: 4, animationDelay: '1.32s' }}>Seviye {level}</div>
       <div className="us-t" style={{ fontSize: 14, fontWeight: 700, color: '#9fe8ff', marginTop: 6, animationDelay: '1.44s' }}>Kazanç: {income} altın/sn</div>
+      {gems > 0 && <div className="us-t us-odul">Ödül: {gems} <Ico n="elmas" s={26} /></div>}
+      {lapText && <div className="us-t us-odul" style={{ fontSize: 16 }}><Ico n="elmas" s={24} />{lapText}</div>}
       <div className="us-t" style={{ fontSize: 12, color: '#8fa6c4', marginTop: 22, animationDelay: '1.7s' }}>Geçmek için dokun</div>
     </div>,
     document.body,

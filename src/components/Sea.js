@@ -1,13 +1,15 @@
-import React, { memo, useEffect, useRef } from 'react';
+import React, { memo, useEffect, useRef, useState } from 'react';
+import { Asset } from 'expo-asset';
+import { LOOKS } from '../constants/skins';
 
 // Deniz süsleri, pistteki gemiler ve sandıklar. Hareketlerin tamamı transform/opacity ile tarayıcının kendi
 // animasyonlarında (CSS ve Web Animations) çalışır: JavaScript her karede iş yapmaz, telefonda takılmaz.
 const CSS = `
 .sea { position: absolute; inset: 0; z-index: 1; overflow: hidden; pointer-events: none; contain: strict }
 .sea i { position: absolute; display: block }
-.sea-line { height: 2px; border-radius: 1px; background: rgba(150,230,255,.5); opacity: 0; animation: sea-line ease-in-out infinite alternate }
+.sea-line { height: 2px; border-radius: 1px; background: var(--cizgi); opacity: 0; animation: sea-line ease-in-out infinite alternate }
 @keyframes sea-line { to { opacity: .4; transform: translateX(30px) scaleX(1.3) } }
-.sea-wave { left: 0; width: 160px; height: 2px; border-radius: 1px; background: rgba(200,250,255,.45); opacity: 0; animation: sea-wave linear infinite }
+.sea-wave { left: 0; width: 160px; height: 2px; border-radius: 1px; background: var(--dalga); opacity: 0; animation: sea-wave linear infinite }
 @keyframes sea-wave { 0% { opacity: 0; transform: translateX(-160px) } 15% { opacity: .35 } 75%, 100% { opacity: 0; transform: translateX(100vw) } }
 .sea-fish { position: absolute; left: 30%; width: 40%; top: 15%; height: 70%; overflow: hidden }
 .sea-fish i { left: 0; width: 100%; font: 16px/20px system-ui, sans-serif; animation: sea-fish linear infinite }
@@ -19,22 +21,66 @@ const CSS = `
   0% { transform: translateY(-600px); animation-timing-function: ease-in } 38% { transform: none; animation-timing-function: ease-out }
   56% { transform: translateY(-110px); animation-timing-function: ease-in } 74% { transform: none; animation-timing-function: ease-out }
   84% { transform: translateY(-28px); animation-timing-function: ease-in } 94%, 100% { transform: none } }
+.sea-parla { border-radius: 50%; opacity: 0; animation: sea-parla ease-in-out infinite }
+@keyframes sea-parla { 0%, 100% { opacity: 0; transform: scale(.4) } 50% { opacity: var(--guc, .9); transform: none } }
+.sea-kar { top: -12px; border-radius: 50%; background: radial-gradient(#fff 35%, rgba(255,255,255,0) 70%); animation: sea-kar linear infinite }
+@keyframes sea-kar { from { transform: translate3d(0,0,0) } to { transform: translate3d(var(--kay), 104vh, 0) } }
+.sea-kor { bottom: -12px; border-radius: 50%; background: radial-gradient(#fff2b0 10%, #ff8a1e 45%, rgba(255,70,0,0) 72%); opacity: 0; animation: sea-kor linear infinite }
+@keyframes sea-kor { 0% { opacity: 0; transform: translate3d(0,0,0) } 12% { opacity: 1 } 70% { opacity: .8 } 100% { opacity: 0; transform: translate3d(var(--kay), -88vh, 0) scale(.4) } }
+.sea-isi { left: 5%; width: 90%; height: 46%; background: radial-gradient(closest-side, rgba(255,106,20,.42), rgba(255,80,10,0)); animation: sea-isi 6s ease-in-out infinite alternate }
+@keyframes sea-isi { from { opacity: .15; transform: scale(.92) } to { opacity: .85; transform: none } }
+.sea-sakin { position: absolute; inset: 0; opacity: .5 } .sea-sakin i { animation-duration: 8s !important }
 @media (prefers-reduced-motion: reduce) { .sea { display: none } }
 `;
 const LINES = [[120, 25, 80], [220, 40, 100], [340, 35, 70], [460, 50, 90], [560, 30, 110], [180, 55, 60], [400, 45, 85]];
 const WAVES = [150, 280, 390, 500, 200, 450];
 const FISH = [['🐟', 30, 12, 0, 'flip'], ['🐠', 120, 10, -4, 'back'], ['🐡', 220, 14, -7, 'flip']];
 
-export const Sea = memo(() => (
-  <div className="sea" aria-hidden="true">
-    <style>{CSS}</style>
-    {LINES.map(([top, left, width], i) => <i key={`s${top}`} className="sea-line" style={{ top, left: `${left}%`, width, animationDuration: `${2.4 + i * 0.6}s`, animationDelay: `${i * 0.3}s` }} />)}
-    {WAVES.map((top, i) => <i key={`w${top}`} className="sea-wave" style={{ top, animationDuration: `${8 + i * 2.2}s`, animationDelay: `${i * 1.8}s` }} />)}
-    <div className="sea-fish">
-      {FISH.map(([e, top, s, delay, cls]) => <i key={e} className={cls} style={{ top, animationDuration: `${s}s`, animationDelay: `${delay}s` }}><b>{e}</b></i>)}
+// Temaların ortam süsleri. Yerler sabittir (her açılışta aynı), hepsi yalnızca transform/opacity ile oynar.
+const spread = (n, make) => Array.from({ length: n }, (_, i) => { const f = (k) => ((i + 1) * k) % 1; return make(i, f(0.618), f(0.7549), f(0.5698)); });
+const shine = (color, size, blur) => (i, a, b, c) => <i key={i} className="sea-parla" style={{ left: `${4 + a * 92}%`, top: `${14 + b * 70}%`, width: size + c * size, height: size + c * size, background: `radial-gradient(${color} 25%, transparent ${blur}%)`, animationDuration: `${2.6 + c * 3.4}s`, animationDelay: `${-a * 6}s` }} />;
+const EXTRA = {
+  gunbatimi: () => spread(16, shine('#fff3c4', 5, 72)),
+  mehtap: () => spread(18, shine('#8df8ff', 6, 72)),
+  buzul: () => spread(20, (i, a, b, c) => <i key={i} className="sea-kar" style={{ left: `${a * 104 - 2}%`, width: 4 + c * 6, height: 4 + c * 6, '--kay': `${b * 60 - 30}px`, animationDuration: `${9 + b * 8}s`, animationDelay: `${-c * 17}s` }} />),
+  volkan: () => [<i key="a" className="sea-isi" style={{ top: '6%' }} />, <i key="b" className="sea-isi" style={{ top: '50%', animationDelay: '-4s' }} />,
+    ...spread(18, (i, a, b, c) => <i key={i} className="sea-kor" style={{ left: `${a * 100}%`, width: 4 + c * 5, height: 4 + c * 5, '--kay': `${b * 90 - 45}px`, animationDuration: `${6 + b * 6}s`, animationDelay: `${-c * 12}s` }} />)],
+  // göz yormasın: az sayıda, yavaş ve soluk yıldız, seyrek tek kuyruklu yıldız
+  galaksi: () => <div className="sea-sakin">{spread(8, shine('#dfe4fa', 3, 75))}</div>, // asıl hareket Space.js'te
+};
+
+export const Sea = memo(({ skin }) => {
+  const look = LOOKS[skin];
+  return (
+    <div className="sea" aria-hidden="true" style={{ '--cizgi': look.line, '--dalga': look.wave }}>
+      <style>{CSS}</style>
+      {look.line && LINES.map(([top, left, width], i) => <i key={`s${top}`} className="sea-line" style={{ top, left: `${left}%`, width, animationDuration: `${2.4 + i * 0.6}s`, animationDelay: `${i * 0.3}s` }} />)}
+      {look.wave && WAVES.map((top, i) => <i key={`w${top}`} className="sea-wave" style={{ top, animationDuration: `${8 + i * 2.2}s`, animationDelay: `${i * 1.8}s` }} />)}
+      {look.fish && <div className="sea-fish">
+        {FISH.map(([e, top, s, delay, cls]) => <i key={e} className={cls} style={{ top, animationDuration: `${s}s`, animationDelay: `${delay}s` }}><b>{e}</b></i>)}
+      </div>}
+      {EXTRA[skin] && EXTRA[skin]()}
     </div>
-  </div>
-));
+  );
+});
+
+// Arka plan resmi. Tema değişince yenisi inene kadar eskisi durur, sonra üstüne yumuşakça gelir.
+const FILL = { position: 'absolute', inset: 0, width: '100%', height: '100%', objectFit: 'cover', pointerEvents: 'none', userSelect: 'none' };
+export const Backdrop = memo(({ image }) => {
+  const uri = Asset.fromModule(image).uri;
+  const [shown, setShown] = useState([uri]);
+  const top = useRef(null);
+  useEffect(() => {
+    if (shown[shown.length - 1] === uri) return undefined;
+    let isLive = true;
+    const next = new window.Image();
+    next.onload = () => { if (isLive) setShown((s) => [s[s.length - 1], uri]); };
+    next.src = uri;
+    return () => { isLive = false; };
+  }, [uri]);
+  useEffect(() => { if (shown.length > 1 && top.current.animate) top.current.animate([{ opacity: 0 }, { opacity: 1 }], { duration: 700, easing: 'ease-out' }); }, [shown]);
+  return shown.map((u, i) => <img key={u} ref={i === shown.length - 1 ? top : null} src={u} alt="" draggable={false} style={FILL} />);
+});
 
 // Pist: iki düz kenar ve iki yarım daire. Kareler bir kez hesaplanır, aradaki hareketi tarayıcı doldurur.
 const LAP = (() => {

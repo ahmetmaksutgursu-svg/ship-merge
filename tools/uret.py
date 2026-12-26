@@ -6,7 +6,7 @@ sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 
 def bul():
     r = {}
-    for m in ('gemiler_a', 'gemiler_b', 'gemiler_c', 'gemiler_d', 'gemiler_e', 'gemiler_f', 'gemiler_g', 'gemiler_h'):
+    for m in ('gemiler_a', 'gemiler_b', 'gemiler_c', 'gemiler_d', 'gemiler_e', 'gemiler_f', 'gemiler_g', 'gemiler_h', 'gemiler_i', 'gemiler_j', 'gemiler_k', 'gemiler_l', 'gemiler_m'):
         if os.path.exists(os.path.join(os.path.dirname(os.path.abspath(__file__)), m + '.py')):
             mod = importlib.import_module(m)
             r.update({int(k[1:]): getattr(mod, k) for k in dir(mod) if k[0] == 'g' and k[1:].isdigit()})
