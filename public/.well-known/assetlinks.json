@@ -1,0 +1,12 @@
+[
+  {
+    "relation": ["delegate_permission/common.handle_all_urls"],
+    "target": {
+      "namespace": "android_app",
+      "package_name": "online.ahmetmaksutgursu.shipmerge",
+      "sha256_cert_fingerprints": [
+        "80:B4:D0:D7:AD:C2:AF:AF:31:6D:8D:6D:99:89:96:D5:8F:71:53:AE:35:8A:D0:70:44:86:95:87:CB:FB:39:0F"
+      ]
+    }
+  }
+]
