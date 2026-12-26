@@ -14,6 +14,10 @@ const R = 138; // dilim yarıçapı
 const TICK = 15; // kaç derecede bir tık sesi
 const TAP_GAP = 400; // ms; üst üste iki dokunuş istemeden animasyonu atlamasın ya da ikinci kez çevirmesin
 const SKIP_KEY = 'shipmerge.carkatla';
+// Elle çevirme: dümen parmağı izler, yeterince hızlı bırakılırsa döner. Hız yalnızca görüntüyü etkiler, şansları değil
+const FLICK_MIN = 0.25; // derece/ms; daha yavaş bırakılan dümen olduğu yerde kalır, elmas harcamaz
+const DRAG_MIN = 20; // derece; bundan kısa dokunuşlar çevirme sayılmaz
+const FLICK_MS = 100; // bırakma hızının ölçüldüğü son süre
 
 // Animasyonu atlama tercihi bu cihazda durur, iki çarkta da geçerlidir
 export const isSkipOn = () => { try { return window.localStorage.getItem(SKIP_KEY) === '1'; } catch (e) { return false; } };
@@ -46,6 +50,7 @@ const CSS = `
 @keyframes ck-win { 0%,100% { opacity: .15 } 50% { opacity: .6 } }
 .ck-bulb { animation: ck-bulb 1.4s ease-in-out infinite }
 .ck-hizli .ck-bulb { animation-duration: .35s }
+.ck-tut:active { cursor: grabbing !important }
 .ck-win { animation: ck-win .7s ease-in-out infinite }
 @keyframes ck-trol { 0%,100% { transform: rotate(0) } 20% { transform: rotate(-3deg) } 45% { transform: rotate(2.4deg) } 70% { transform: rotate(-1.4deg) } }
 .ck-trol { animation: ck-trol .5s ease-in-out }
@@ -104,10 +109,12 @@ export default function SpinWheel({ rewards, diamonds, cost, spins, isTreasure, 
   const [win, setWin] = useState(null); // { index, reward, key }
   const [series, setSeries] = useState(null); // peş peşe çevirirken durulan ödüller
   const waitRef = useRef(0);
+  const dragRef = useRef(null); // dümeni tutan parmak
+  const calmRef = useRef(0);
   const [showOdds, setShowOdds] = useState(false);
   const [skip, setSkip] = useState(isSkipOn);
 
-  useEffect(() => () => { cancelAnimationFrame(rafRef.current); clearTimeout(waitRef.current); }, []);
+  useEffect(() => () => { cancelAnimationFrame(rafRef.current); clearTimeout(waitRef.current); clearTimeout(calmRef.current); }, []);
 
   const canSpin = !spinning && !isWaiting && (isTreasure ? spins > 0 : diamonds >= cost);
   const canSeries = canSpin && !isTreasure && diamonds >= cost * SERIES;
@@ -120,9 +127,18 @@ export default function SpinWheel({ rewards, diamonds, cost, spins, isTreasure, 
     return false;
   };
 
-  // count kez peş peşe çevirir. Ödüller baştan çekilir, her biri çark durunca verilir
-  const spin = (count) => {
+  const place = (rot, kick = 0) => {
+    rotRef.current = rot;
+    if (wheelRef.current) wheelRef.current.setAttribute('transform', `rotate(${rot})`);
+    if (pointerRef.current) pointerRef.current.setAttribute('transform', `translate(0 -172) rotate(${kick})`);
+  };
+
+  // count kez peş peşe çevirir. Ödüller baştan çekilir, her biri çark durunca verilir.
+  // speed: elle savrulduysa bırakma hızı (derece/ms), eksi değer ters yöne döndürür
+  const spin = (count, speed = 0) => {
     if (!(count > 1 ? canSeries : canSpin) || busyRef.current || isEarly()) return;
+    dragRef.current = null;
+    clearTimeout(calmRef.current);
     busyRef.current = true; // ekran yenilenmeden gelen ikinci dokunuş sayılmasın
     const queue = Array.from({ length: count }, () => pickWeighted(rewards));
     const list = queue.map((i) => rewards[i]);
@@ -131,11 +147,6 @@ export default function SpinWheel({ rewards, diamonds, cost, spins, isTreasure, 
     setSeries(count > 1 ? [] : null);
 
     const stopAt = (k) => -(parts[queue[k]].from + parts[queue[k]].size * (0.1 + Math.random() * 0.8)); // dilimin içinde rastgele bir yerde dur
-    const place = (rot, kick = 0) => {
-      rotRef.current = rot;
-      if (wheelRef.current) wheelRef.current.setAttribute('transform', `rotate(${rot})`);
-      if (pointerRef.current) pointerRef.current.setAttribute('transform', `translate(0 -172) rotate(${kick})`);
-    };
     // Çark k. ödülün üstünde durur; from: henüz verilmemiş ilk ödül
     const land = (rot, from, k) => {
       place(rot % 360);
@@ -145,8 +156,11 @@ export default function SpinWheel({ rewards, diamonds, cost, spins, isTreasure, 
       onFinish(list.slice(from, k + 1));
     };
     const turn = (k) => {
-      const from = rotRef.current, ms = count > 1 ? SERIES_MS : SPIN_MS;
-      const to = from + 360 * (count > 1 ? 3 : 6) + ((((stopAt(k) - from) % 360) + 360) % 360);
+      const from = rotRef.current, dir = speed < 0 ? -1 : 1, v = Math.abs(speed);
+      const laps = count > 1 ? 3 : v ? Math.max(3, Math.min(8, Math.round(v * 2.7))) : 6;
+      const way = 360 * laps + ((((stopAt(k) - from) * dir) % 360) + 360) % 360;
+      const to = from + dir * way;
+      const ms = count > 1 ? SERIES_MS : v ? Math.max(3400, Math.min(SPIN_MS, (4 * way) / v)) : SPIN_MS; // dönüş parmağın hızıyla başlar
       const t0 = performance.now();
       let peg = Math.floor(from / TICK);
       let kick = 0;
@@ -163,7 +177,7 @@ export default function SpinWheel({ rewards, diamonds, cost, spins, isTreasure, 
         }
         const rot = from + (to - from) * (1 - Math.pow(1 - t, 4));
         const p = Math.floor(rot / TICK);
-        if (p !== peg) { peg = p; kick = -20; play('tick'); }
+        if (p !== peg) { peg = p; kick = -20 * dir; play('tick'); }
         kick *= 0.86;
         place(rot, kick);
         rafRef.current = requestAnimationFrame(frame);
@@ -171,6 +185,46 @@ export default function SpinWheel({ rewards, diamonds, cost, spins, isTreasure, 
       rafRef.current = requestAnimationFrame(frame);
     };
     if (skip) land(stopAt(count - 1), 0, count - 1); else turn(0);
+  };
+
+  const angleAt = (e) => {
+    const b = e.currentTarget.getBoundingClientRect();
+    return (Math.atan2(e.clientY - b.top - b.height / 2, e.clientX - b.left - b.width / 2) * 180) / Math.PI;
+  };
+  const grab = (e) => {
+    if (!canSpin || busyRef.current || dragRef.current || e.button > 0) return;
+    e.currentTarget.setPointerCapture(e.pointerId);
+    dragRef.current = { id: e.pointerId, angle: angleAt(e), rot: rotRef.current, moved: 0, on: false, log: [] };
+  };
+  const turnByHand = (e) => {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    const angle = angleAt(e);
+    const step = ((angle - d.angle + 540) % 360) - 180; // 180 derece çizgisinden geçerken sıçramasın
+    const now = performance.now();
+    d.angle = angle;
+    d.moved += step;
+    if (!d.on) {
+      if (Math.abs(d.moved) < 4) return;
+      d.on = true; // önceki sonuç, dümen gerçekten çevrilince kalkar
+      setWin(null);
+      setSeries(null);
+    }
+    const rot = d.rot + d.moved, isPeg = Math.floor(rot / TICK) !== Math.floor(rotRef.current / TICK);
+    d.log = [...d.log.filter((x) => now - x.t < FLICK_MS), { t: now, moved: d.moved }];
+    place(rot, isPeg ? (step > 0 ? -14 : 14) : 0);
+    if (isPeg) { play('tick'); clearTimeout(calmRef.current); calmRef.current = setTimeout(() => place(rotRef.current), 90); }
+  };
+  const release = (e, isLost) => {
+    const d = dragRef.current;
+    if (!d || d.id !== e.pointerId) return;
+    dragRef.current = null;
+    if (!d.on) return;
+    place(rotRef.current % 360);
+    const now = performance.now(), last = d.log.filter((x) => now - x.t < FLICK_MS);
+    if (isLost || last.length < 2 || Math.abs(d.moved) < DRAG_MIN) return;
+    const speed = (d.moved - last[0].moved) / Math.max(16, now - last[0].t);
+    if (Math.abs(speed) >= FLICK_MIN) spin(1, speed);
   };
 
   const skipNow = () => { if (finishRef.current && !isEarly()) finishRef.current(); };
@@ -186,7 +240,8 @@ export default function SpinWheel({ rewards, diamonds, cost, spins, isTreasure, 
   return (
     <View style={{ alignItems: 'center' }}>
       <style>{CSS}</style>
-      <svg viewBox="-196 -206 392 402" className={spinning ? 'ck-hizli' : ''} style={{ width: '100%', maxWidth: 350, display: 'block', userSelect: 'none', fontFamily: 'system-ui, sans-serif' }}>
+      <div style={{ position: 'relative', width: '100%', maxWidth: 350 }}>
+      <svg viewBox="-196 -206 392 402" className={spinning ? 'ck-hizli' : ''} style={{ width: '100%', display: 'block', userSelect: 'none', fontFamily: 'system-ui, sans-serif' }}>
         <defs>
           <Grad id="ckA" a="#1d6fb0" b="#0c3a6b" /><Grad id="ckB" a="#17a3b8" b="#08596f" />
           <Grad id="ckN" a="#9a55e8" b="#4a1b8f" /><Grad id="ckE" a="#ffe27a" b="#d98a06" /><Grad id="ckH" a="#ffb3ec" b="#e0189f" /><Grad id="ckT" a="#7f8a4a" b="#3b4320" />
@@ -267,6 +322,11 @@ export default function SpinWheel({ rewards, diamonds, cost, spins, isTreasure, 
           </g>
         )}
       </svg>
+      {/* tutma alanı: dümenin dairesi. Göbek ve köşeler boş kalır, oradan pencere kaydırılabilir */}
+      <div className="ck-tut" aria-hidden="true" onPointerDown={grab} onPointerMove={turnByHand} onPointerUp={(e) => release(e)} onPointerCancel={(e) => release(e, true)} onLostPointerCapture={(e) => release(e, true)}
+        style={{ position: 'absolute', left: '1%', top: '3.5%', width: '98%', aspectRatio: '1', borderRadius: '50%', touchAction: canSpin ? 'none' : 'auto', cursor: canSpin ? 'grab' : 'default', userSelect: 'none', WebkitUserSelect: 'none', WebkitTouchCallout: 'none' }} />
+      <div style={{ position: 'absolute', left: '40.5%', top: '42%', width: '19%', aspectRatio: '1', borderRadius: '50%' }} />
+      </div>
 
       <View style={{ height: 62, justifyContent: 'center', alignSelf: 'stretch' }}>
         {series ? (
@@ -291,7 +351,7 @@ export default function SpinWheel({ rewards, diamonds, cost, spins, isTreasure, 
             </View>
           </div>
         ) : (
-          <Text style={{ color: '#cfe0f5', textAlign: 'center', fontSize: 13 }}>{spinning ? 'Dümen dönüyor…' : isTreasure ? 'Bir hazine kesin senin. Dilimler şansları kadar geniş.' : 'Dilimler şansları kadar geniş. Yıldızlı dilim hazine çarkını açar, yeşil dilimler şaka yapar.'}</Text>
+          <Text style={{ color: '#cfe0f5', textAlign: 'center', fontSize: 13 }}>{spinning ? 'Dümen dönüyor…' : isTreasure ? 'Elinle savur ya da düğmeye bas. Bir hazine kesin senin, dilimler şansları kadar geniş.' : 'Elinle savur ya da düğmeye bas. Dilimler şansları kadar geniş: yıldızlı olan hazine çarkını açar, yeşiller şaka yapar.'}</Text>
         )}
       </View>
 

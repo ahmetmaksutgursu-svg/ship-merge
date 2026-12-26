@@ -10,7 +10,7 @@ Aynı gemileri birleştirip 200 seviyelik bir filo kurduğun, tarayıcıda çal�
 
 - 200 farklı gemi: kayıktan "Okyanusların Hükümdarı"na kadar, beşerli temalar halinde ([bütün gemiler](tum_gemiler.png))
 - Pistte yüzen gemilerle altın kazanma, sandıklar, güçlendirmeler ve denizaltı teklifleri
-- Tek tek ya da beşli çevrilen şans çarkı, kalıcı etkisi olan 13 hazinenin çıktığı ikinci çark, 200. seviyeye kadar süren 24 görev
+- Parmakla savrularak ya da düğmeyle çevrilen (tek tek ya da beşli) şans çarkı, kalıcı etkisi olan 13 hazinenin çıktığı ikinci çark, 200. seviyeye kadar süren 24 görev
 - Her gece yenilenen üç günlük görev ve sandığı, günlük ödüller
 - Beşerli temalara ayrılmış gemi albümü
 - 80. seviyeden sonra en yüksek geminin her 25 turunda elmas
