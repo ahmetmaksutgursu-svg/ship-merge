@@ -6,6 +6,7 @@ const read = (f) => fs.readFileSync(new URL(`../src/constants/${f}.js`, import.m
 const E = await load(read('economy'));
 const { QUESTS } = await load(read('quests').replace(/import \{[^}]*\} from '.\/economy';/, `const NUMBER_UNITS = ${JSON.stringify(E.NUMBER_UNITS)}; const MAX_LEVEL = ${E.MAX_LEVEL};`));
 const { ITEMS, AGAIN_GEMS } = await load(read('items'));
+const { rollSkin } = await load(read('skins'));
 const { harborList, harborPerks, harborTotal } = await load(read('harbor'));
 const rng = (s) => () => { s |= 0; s = (s + 0x6D2B79F5) | 0; let t = Math.imul(s ^ (s >>> 15), 1 | s); t = (t + Math.imul(t ^ (t >>> 7), 61 | t)) ^ t; return ((t ^ (t >>> 14)) >>> 0) / 4294967296; };
 const BIG = 50, HUGE = 100;
@@ -13,7 +14,7 @@ const BIG = 50, HUGE = 100;
 // port: elması yettikçe limanın en ucuz binasını yükseltir
 export const run = (seed = 1, hours = 150, port = false) => {
   let liman = {}, etki = harborPerks(liman);
-  const rnd = rng(seed), counts = {}, taken = {}, has = new Set(), doneAt = {}, rows = {};
+  const rnd = rng(seed), counts = {}, taken = {}, has = new Set(), skins = new Set(), doneAt = {}, rows = {};
   const p = { maxLevel: 1, merges: 0, bought: 0, earned: 50, chests: 0, fleet: 0, track: 0, playerLevel: 1, spins: 0, boosts: 0, deals: 0, played: 0, dailies: 1, spent: 0, exchange: 0, combo: 0, treasure: 0, income: 0, floor: 0, bigBuy: 0, bigMerge: 0, hugeMerge: 0, hugeBuy: 0, lapGems: 0, raids: 0, liman: 0, kalan: 0 };
   let ships = [1], coins = 50, gems = 3, xp = 0, speed = 0, inc = 0, questGems = 0, turn = 0, t = 0, laps = 0, chest = 0;
   const gainXp = (n) => { xp += n; while (xp >= Math.floor(200 * 1.5 ** (p.playerLevel - 1))) xp -= Math.floor(200 * 1.5 ** (p.playerLevel++ - 1)); };
@@ -57,7 +58,7 @@ export const run = (seed = 1, hours = 150, port = false) => {
     if (gems >= (port && p.liman < 25 ? 10 + gemKeep() : 10) && turn % 2 === 0) {
       turn++; gems -= E.SPIN_COST; p.spent += E.SPIN_COST; p.spins++;
       let r = rnd() * 100, z = null; for (const x of E.SPIN_PRIZES) { if ((r -= x.weight) < 0) { z = x; break; } }
-      if (!z || z.type === 'treasure') { let x = rnd() * 100; const it = ITEMS.find((i) => (x -= i.chance) < 0) || ITEMS[0]; if (has.has(it.key)) gems += AGAIN_GEMS; else { has.add(it.key); p.treasure++; } } else if (z.type === 'coin') earn(E.spinCoins(z.base, p.maxLevel)); else if (z.type === 'marti') gems = Math.max(0, gems - z.val); else if (z.type === 'bos') { /* çizme */ } else if (z.type === 'diamond') gems += z.val; else if (z.type === 'ship') { if (ships.length < 10) add(Math.max(1, p.maxLevel - z.below)); } else { p.boosts++; if (z.type === 'speed') speed = Math.max(0, speed) + z.val / 1e3 * uzun(); else inc = Math.max(0, inc) + z.val / 1e3 * uzun(); }
+      if (!z || z.type === 'treasure') { let x = rnd() * 100; const it = ITEMS.find((i) => (x -= i.chance) < 0) || ITEMS[0]; if (has.has(it.key)) gems += AGAIN_GEMS; else { has.add(it.key); p.treasure++; } } else if (z.type === 'sandik') { const s = rollSkin(rnd(), rnd()); if (skins.has(s.key)) gems += s.cost; else skins.add(s.key); } else if (z.type === 'coin') earn(E.spinCoins(z.base, p.maxLevel)); else if (z.type === 'marti') gems = Math.max(0, gems - z.val); else if (z.type === 'bos') { /* çizme */ } else if (z.type === 'diamond') gems += z.val; else if (z.type === 'ship') { if (ships.length < 10) add(Math.max(1, p.maxLevel - z.below)); } else { p.boosts++; if (z.type === 'speed') speed = Math.max(0, speed) + z.val / 1e3 * uzun(); else inc = Math.max(0, inc) + z.val / 1e3 * uzun(); }
       if (speed > 0 && inc > 0) p.combo += rnd() < 0.3 ? 1 : 0;
     } else if (gems >= 10 && speed <= 0 && inc <= 0) { turn++; gems -= 10; p.spent += 10; p.boosts += 2; p.combo++; speed = 60 * uzun(); inc = 30 * uzun(); }
     for (let k = 0; k < 5; k++) { // sandıklara bir yer bırakılır, geride takılan gemi temizlenir

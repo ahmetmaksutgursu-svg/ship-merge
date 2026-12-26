@@ -3,7 +3,15 @@ import { Asset } from 'expo-asset';
 import Ico from './Ico';
 import { SKINS, TIER_NAME, perkList } from '../constants/skins';
 
-const PREVIEW = {
+export const PREVIEW = {
+  atlantis: require('../../assets/temalar/kucuk/atlantis.webp'),
+  kutup: require('../../assets/temalar/kucuk/kutup.webp'),
+  sakura: require('../../assets/temalar/kucuk/sakura.webp'),
+  hayalet: require('../../assets/temalar/kucuk/hayalet.webp'),
+  sonbahar: require('../../assets/temalar/kucuk/sonbahar.webp'),
+  lavanta: require('../../assets/temalar/kucuk/lavanta.webp'),
+  vaha: require('../../assets/temalar/kucuk/vaha.webp'),
+  yagmur: require('../../assets/temalar/kucuk/yagmur.webp'),
   mercan: require('../../assets/temalar/kucuk/mercan.webp'),
   gunbatimi: require('../../assets/temalar/kucuk/gunbatimi.webp'),
   mehtap: require('../../assets/temalar/kucuk/mehtap.webp'),
@@ -14,15 +22,20 @@ const PREVIEW = {
 
 const CSS = `
 .tm { display: grid; gap: 14px }
+.tm-bas { display: flex; align-items: baseline; gap: 8px; margin: 4px 2px -4px; font-size: 15px; line-height: 1.3; font-weight: 800; color: #fff } .tm-bas span { font-size: 12.5px; font-weight: 500; color: #a9bfdd }
+.tm-not { display: flex; align-items: center; gap: 9px; margin: 0; padding: 9px 12px; border-radius: 13px; font-size: 13px; line-height: 1.35; color: #d5f5ee; background: rgba(60,210,190,.13) } .tm-not img { flex: none }
+.tm-iki { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px }
+.tm-iki .tm-r { height: 92px } .tm-iki .tm-ad { left: 10px; right: 8px; bottom: 7px } .tm-iki .tm-ad h3 { font-size: 14.5px } .tm-iki .tm-ad p { font-size: 11.5px }
+.tm-iki .tm-alt { display: block; padding: 10px } .pn .tm-iki .tm-b { width: 100% }
 .tm-k { position: relative; border-radius: 18px; overflow: hidden; background: #0d1f3f; box-shadow: inset 0 0 0 1px rgba(133,190,240,.22), 0 4px 14px rgba(0,0,0,.28) }
-.tm-k::after { content: ""; position: absolute; inset: 0; border-radius: 18px; pointer-events: none; box-shadow: inset 0 0 0 1.5px rgba(133,190,240,.22) }
+.tm-k::after { content: ""; position: absolute; inset: 0; z-index: 3; border-radius: 18px; pointer-events: none; box-shadow: inset 0 0 0 1.5px rgba(133,190,240,.22) }
 .tm-k.destansi::after { box-shadow: inset 0 0 0 1.5px rgba(176,126,255,.75) } .tm-k.efsanevi::after { box-shadow: inset 0 0 0 2px rgba(255,200,70,.9) }
-.tm-r { position: relative; height: 138px; background-size: cover; background-position: center }
-.tm-r::before { content: ""; position: absolute; inset: 0; background: linear-gradient(180deg, rgba(4,10,28,.10) 30%, rgba(6,14,34,.88)) }
-.tm-k.sade .tm-r { height: 84px }
-.tm-rozet { position: absolute; left: 12px; top: 12px; padding: 4px 10px; border-radius: 8px; font-size: 11.5px; line-height: 1.3; font-weight: 800; color: #fff; background: linear-gradient(#9a5cf0, #6a2fc4); box-shadow: 0 2px 6px rgba(0,0,0,.4) }
+.tm-r { position: relative; height: 138px; overflow: hidden } .tm-r > img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover }
+.tm-r::before { content: ""; position: absolute; inset: 0; z-index: 1; background: linear-gradient(180deg, rgba(4,10,28,.10) 30%, rgba(6,14,34,.88)) }
+.tm-rozet { position: absolute; z-index: 2; left: 12px; top: 12px; padding: 4px 10px; border-radius: 8px; font-size: 11.5px; line-height: 1.3; font-weight: 800; color: #fff; background: linear-gradient(#9a5cf0, #6a2fc4); box-shadow: 0 2px 6px rgba(0,0,0,.4) }
 .efsanevi .tm-rozet { color: #3b2300; background: linear-gradient(#ffe07a, #f5b01e) }
-.tm-ad { position: absolute; left: 14px; right: 14px; bottom: 10px; text-shadow: 0 1px 4px rgba(0,0,0,.7) }
+.tm-k.siradan::after { box-shadow: inset 0 0 0 1.5px rgba(127,227,210,.4) }
+.tm-ad { position: absolute; z-index: 2; left: 14px; right: 14px; bottom: 10px; text-shadow: 0 1px 4px rgba(0,0,0,.7) }
 .tm-ad h3 { margin: 0; font-size: 19px; line-height: 1.2; font-weight: 800; color: #fff } .tm-ad p { margin: 1px 0 0; font-size: 12.5px; color: #dbe7f8 }
 .tm-alt { display: flex; align-items: center; gap: 12px; padding: 12px 12px 13px 14px }
 .tm-alt ul { flex: 1; min-width: 0; margin: 0; padding: 0; list-style: none; display: grid; gap: 6px }
@@ -55,24 +68,38 @@ export default function ThemeShop({ owned, active, diamonds, onBuy, onUse, onTry
     return <button className="tm-b" aria-label={`${s.name} temasını ${s.cost} elmasa al`} onClick={() => setAsking(s.key)}>{s.cost}<Ico n="elmas" s={18} /></button>;
   };
 
+  // Avantajlı temalar geniş kart, yalnızca görünüm değiştirenler iki sütun küçük kart
+  const card = (s) => {
+    const perks = perkList(s);
+    return (
+      <article key={s.key} className={`tm-k ${s.tier || 'sade'}`} aria-label={s.name}>
+        <div className="tm-r">
+          <img src={Asset.fromModule(PREVIEW[s.key]).uri} alt="" loading="lazy" draggable={false} />
+          {perks.length > 0 && <span className="tm-rozet">{TIER_NAME[s.tier]}</span>}
+          <div className="tm-ad"><h3>{s.name}</h3><p>{s.note}</p></div>
+        </div>
+        <div className="tm-alt">
+          {perks.length > 0 && <ul>{perks.map(([icon, text]) => <li key={text}><Ico n={icon} s={22} />{text}</li>)}</ul>}
+          <div>
+            {button(s)}
+            {s.key !== active && !owned.includes(s.key) && s.cost > 0 && <button className="tm-bak" aria-label={`${s.name} temasını önizle`} onClick={() => onTry(s.key)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>Önizle</button>}
+          </div>
+        </div>
+      </article>
+    );
+  };
+  const of = (...tiers) => SKINS.filter((s) => tiers.includes(s.tier)).map(card);
+
   return (
     <div className="tm">
       <style>{CSS}</style>
-      {SKINS.map((s) => (
-        <article key={s.key} className={`tm-k ${s.tier || 'sade'}`} aria-label={s.name}>
-          <div className="tm-r" style={{ backgroundImage: `url("${Asset.fromModule(PREVIEW[s.key]).uri}")` }}>
-            {s.tier && <span className="tm-rozet">{TIER_NAME[s.tier]}</span>}
-            <div className="tm-ad"><h3>{s.name}</h3><p>{s.note}</p></div>
-          </div>
-          <div className="tm-alt">
-            <ul>{s.tier ? perkList(s).map(([icon, text]) => <li key={text}><Ico n={icon} s={22} />{text}</li>) : <li>Ücretsiz, avantajı yok</li>}</ul>
-            <div>
-              {button(s)}
-              {s.key !== active && !owned.includes(s.key) && s.cost > 0 && <button className="tm-bak" aria-label={`${s.name} temasını önizle`} onClick={() => onTry(s.key)}><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2.2" aria-hidden="true"><path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" /><circle cx="12" cy="12" r="3" /></svg>Önizle</button>}
-            </div>
-          </div>
-        </article>
-      ))}
+      <p className="tm-not"><Ico n="carksandigi" s={30} />Temalar çarktaki sandıktan da çıkar.</p>
+      <h4 className="tm-bas">Efsanevi</h4>
+      {of('efsanevi')}
+      <h4 className="tm-bas">Destansı</h4>
+      {of('destansi')}
+      <h4 className="tm-bas">Sıradan<span>Yalnızca görünüm, avantajı yok</span></h4>
+      <div className="tm-iki">{of('siradan', null)}</div>
     </div>
   );
 }

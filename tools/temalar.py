@@ -1,4 +1,4 @@
-"""Tema arka planları: assets/ocean_bg_v2.webp'den beş deniz üretir.
+"""Tema arka planları: assets/ocean_bg_v2.webp'den deniz temalarını üretir.
 Kullanım: python temalar.py CIKTI_KLASORU [tema...]   (numpy, opencv-python, pillow)
 Kara, bitki, kum, mercan ve su maskeleriyle ayrılır; her tema bunları kendi rengine ve dokusuna boyar."""
 import os, sys
@@ -262,6 +262,207 @@ def galaksi(vitrin=False):  # vitrin: mağaza kartındaki küçük resim; oyunda
     return birles(su, k, nes)
 
 
+def serpinti(su, tohum, adet, renkler, boy, maske, sivri=.55):
+    """Suya düşmüş yaprak/taç yaprağı: gölgeli küçük elipsler, maske olasılıktır"""
+    r = np.random.default_rng(tohum); S = 4; kat = np.zeros((N, N, 4), np.float32)
+    for _ in range(adet):
+        x, y = r.random(2) * (N - 20) + 10
+        if r.random() > maske[int(y), int(x)]: continue
+        b = boy * (.6 + .8 * r.random()); R = int(b * 2 + 4); m = np.zeros((2 * R * S, 2 * R * S), np.uint8)
+        cv2.ellipse(m, (R * S, R * S), (int(b * S), int(b * sivri * S)), r.random() * 360, 0, 360, 255, -1, cv2.LINE_AA)
+        m = cv2.resize(m, (2 * R, 2 * R), interpolation=cv2.INTER_AREA).astype(np.float32) / 255
+        x0, y0 = int(x) - R, int(y) - R
+        if x0 < 0 or y0 < 0 or x0 + 2 * R + 2 > N or y0 + 2 * R + 3 > N: continue
+        su[y0 + 2:y0 + 2 * R + 2, x0 + 1:x0 + 2 * R + 1] *= (1 - .30 * m)[..., None]
+        c = renk(renkler[r.integers(len(renkler))]) * (.88 + .16 * r.random()); a = m[..., None] * .94
+        su[y0:y0 + 2 * R, x0:x0 + 2 * R] = su[y0:y0 + 2 * R, x0:x0 + 2 * R] * (1 - a) + c * a
+    return su
+
+
+def cizgi(fn, kalin=1.2, bl=.7):  # dört kat büyük çizip küçülterek pürüzsüz çizgi maskesi
+    S = 2; m = np.zeros((N * S, N * S), np.uint8); fn(m, S)
+    return blur(cv2.resize(m, (N, N), interpolation=cv2.INTER_AREA).astype(np.float32) / 255, bl)
+
+
+def atlantis():
+    ton = np.clip(derin + .10 * (gurultu(101, 4) - .5), 0, 1)
+    su = gecis(ton, [(0, '8ff0dc'), (.07, '3fcfc4'), (.2, '1a9aa6'), (.45, '12707f'), (.75, '0d5266'), (1, '0a4259')])
+    su *= (1 - .38 * golge)[..., None]
+    # Batık şehir: halka meydanlar, onları bağlayan cadde ve sütun dipleri; derinde, silik
+    mey = [(512, 205, 1.0), (505, 560, 1.25), (520, 905, .95)]
+    def yol(m, S):
+        for x, y, k in mey:
+            for r, w in ((34, 5), (62, 3), (92, 9), (118, 3)): cv2.circle(m, (x * S, y * S), int(r * k * S), 255, int(w * S * .8), cv2.LINE_AA)
+            for i in range(12):
+                a = i * np.pi / 6; cv2.line(m, (int((x + 40 * k * np.cos(a)) * S), int((y + 40 * k * np.sin(a)) * S)), (int((x + 86 * k * np.cos(a)) * S), int((y + 86 * k * np.sin(a)) * S)), 190, 2 * S, cv2.LINE_AA)
+        for (x0, y0, k0), (x1, y1, k1) in zip([(512, -140, 1)] + mey, mey + [(512, 1160, 1)]):
+            for d in (-13, 13): cv2.line(m, (int((x0 + d) * S), int((y0 + 118 * k0) * S)), (int((x1 + d) * S), int((y1 - 118 * k1) * S)), 255, 3 * S, cv2.LINE_AA)
+    def sutun(m, S):
+        for x, y, k in mey:
+            for i in range(16):
+                a = (i + .5) * np.pi / 8; cv2.circle(m, (int((x + 105 * k * np.cos(a)) * S), int((y + 105 * k * np.sin(a)) * S)), 5 * S, 255, -1, cv2.LINE_AA)
+    asin = .45 + .75 * gurultu(104, 9); acik = (1 - K) * st(26, 70, uzak)
+    y_ = cizgi(yol, bl=1.1) * asin * acik; s_ = cizgi(sutun, bl=.9) * acik
+    su *= (1 - .30 * np.roll(np.clip(y_ + s_, 0, 1), 3, 0))[..., None]
+    su = karis(su, renk('7fd0bd'), y_ * .30); su = karis(su, renk('d8f0d8'), s_ * .42)
+    su = ekran(su, (blur(y_, 7) * .22)[..., None] * renk('ffd27a'))
+    # Işık ağı: suyun yüzeyindeki kırılma
+    f, _, _ = hucre(105, 620, .10); ag = st(.16, 0, f) * st(.35, .8, gurultu(106, 6))
+    su = ekran(su, (blur(ag, 1.2) * (.10 + .22 * st(150, 10, uzak)) * (1 - K))[..., None] * renk('b8fff0'))
+    su = ekran(su, kopuk[..., None] * 1.5 * renk('c8fff0'))
+    su = ekran(su, parilti(107, .80, .11)[..., None] * renk('ffe9b0') * .34)
+    bitki = gecis(isik, [(0, '06302f'), (.35, '0f5a50'), (.6, '239078'), (.82, '6cc79a'), (1, 'd6f2b8')])
+    kumr = gecis(isik_t, [(0, '6d6a52'), (.6, 'c9bd98'), (.85, 'f3ead0'), (1, 'fffaf0')])   # mermer ve altın
+    altin = st(3, 5, ic) * st(9.5, 7.5, ic) * kara
+    diger = im * renk('ffeccc')
+    k = karis(karis(diger, kumr, KUM), bitki, BITKI)
+    k = karis(k, renk('e8b84e'), blur(altin, .7) * KUM * .85)
+    k = ekran(k, isiklar(EVLER, 26, 'ffd87a') * .40)
+    nes = karis(im * renk('9fe8d8'), gecis(isik, [(0, '0c4a50'), (.5, '4fb89c'), (1, 'ffe9a8')]), .48)
+    return birles(su, k, nes)
+
+
+def kutup():
+    ton = np.clip(derin + .12 * (gurultu(111, 4) - .5), 0, 1)
+    su = gecis(ton, [(0, '6fc4dc'), (.05, '3b86b4'), (.16, '1f5688'), (.42, '143a66'), (.75, '0e2a4e'), (1, '0b2142')])
+    su *= (1 - .42 * golge)[..., None]
+    # Kutup ışığının sudaki yansıması: kıvrılan iki perde, suyun enine kırdığı ışık
+    kir = .72 + .28 * gurultu(112, 30, 3, .5, 5); n = gurultu(113, 3, 4)
+    for x0, faz, gen, c1, c2, g in ((.465, .3, .060, '3fe0a0', '2a9bb0', .58), (.560, 2.2, .048, '7a78e0', '3fd0b0', .44)):
+        mer = x0 + .042 * np.sin(yy * 6.4 + faz) + .016 * np.sin(yy * 15 + faz * 2) + .03 * (n - .5); u = xx - mer
+        perde = np.where(u < 0, np.exp(-(u / (gen * .38)) ** 2), np.exp(-(u / (gen * 1.5)) ** 2)) * (.45 + .55 * st(.2, .8, gurultu(114 + int(faz), 4, 3, .6, 1.8)))
+        su = ekran(su, (perde * kir * g * (1 - K))[..., None] * karis(renk(c1), renk(c2), np.clip(u / (gen * 2) + .2, 0, 1)))
+    su = ekran(su, kopuk[..., None] * 1.7 * renk('a8e8f0'))
+    f, no, r = hucre(41, 420, .065); var = r.random(no.max() + 1)[no]; yakin = st(78, 16, uzak + 22 * (gurultu(8, 7) - .5))
+    lev = np.clip(st(.13, .20, f) * (var < .62 * yakin) * (1 - K), 0, 1); g2 = blur(np.roll(np.roll(lev, 5, 0), 3, 1), 2.5) * (1 - lev)
+    su *= (1 - .42 * g2)[..., None]
+    su = karis(su, gecis(np.clip(.4 + .5 * st(.12, .7, f) + .3 * (gurultu(9, 22) - .5), 0, 1), [(0, '5b8fb4'), (.5, '93bdd6'), (1, 'cfe6f0')]), lev * .95)
+    kar = st(.36, .68, isik + .18 * (gurultu(12, 26, 4) - .5))
+    bitki = karis(gecis(isik, [(0, '061426'), (.4, '12344e'), (.7, '2b6076'), (1, '7fb4bc')]), gecis(isik, [(0, '6d93b8'), (.6, 'a8c8de'), (1, 'e2f2f8')]), kar * .82)
+    kumr = gecis(np.clip(isik_t + .10 * (gurultu(13, 18, 4) - .5), 0, 1), [(0, '33587e'), (.6, '7fa6c6'), (.85, 'abcadf'), (1, 'd4e8f2')])
+    diger = im * renk('7f9fc8') * .9
+    k = karis(karis(diger, kumr, KUM_T), bitki, BITKI_T)
+    yesil_ = np.exp(-((xx - .5) / .30) ** 2) * (.5 + .5 * n)                      # ışık karın üstüne de vurur
+    k = ekran(k, (yesil_ * (KUM_T + .6 * kar * BITKI_T) * .20)[..., None] * renk('48f0b0'))
+    k = ekran(k, isiklar(EVLER, 32, 'ffb45a') * .75)
+    nes = karis(im * renk('6f9cc8'), gecis(isik, [(0, '16344f'), (.6, '5f9db8'), (1, 'c4e4ee')]), .55)
+    t = karis(karis(su, nes, NESNE * (1 - lev * .85)), k, K)
+    return t
+
+
+def sakura():
+    ton = np.clip(derin + .10 * (gurultu(121, 4) - .5), 0, 1)
+    su = gecis(ton, [(0, 'e6fbf4'), (.07, 'b9ece4'), (.2, '86d3d6'), (.45, '5cb2c4'), (.75, '4595b2'), (1, '3a82a4')])
+    su *= (1 - .24 * golge)[..., None]
+    su = ekran(su, kopuk[..., None] * 1.5)
+    su = ekran(su, parilti(122, .80, .11)[..., None] * renk('fff0f4') * .44)
+    su = ekran(su, (st(80, 0, uzak) * (1 - K) * (.10 + .22 * gurultu(123, 7)))[..., None] * renk('ffb8cc'))
+    # çiçek açmış kiraz ağaçları; aralarda yeşil kalmış birkaç ağaç
+    n = gurultu(124, 9, 4); ny = np.clip(isik * 1.05 + .06 * (gurultu(125, 40, 3) - .5), 0, 1)
+    pembe = gecis(ny, [(0, '6e3a54'), (.25, 'a65f80'), (.48, 'dc93ae'), (.72, 'f5bfce'), (1, 'fff2f4')])
+    yes = gecis(ny, [(0, '1d3f32'), (.4, '4a7f55'), (.7, '8fb878'), (1, 'dfeab8')])
+    bitki = karis(pembe, yes, st(.62, .72, n) * .9)
+    kumr = gecis(isik_t, [(0, '8d6a62'), (.6, 'dcbcaa'), (.85, 'f9e6d6'), (1, 'fff8f0')])
+    diger = im * renk('ffe6e4')
+    k = karis(karis(diger, kumr, KUM), bitki, BITKI)
+    nes = karis(im * renk('ffd9e2'), gecis(isik, [(0, '3f7f92'), (.5, 'a4cdd0'), (1, 'ffe4ea')]), .45)
+    t = birles(su, k, nes)
+    acik = np.clip(st(150, 14, uzak + 60 * (gurultu(126, 6) - .5)) * .9 + .035, 0, 1) * (1 - K)
+    t = serpinti(t, 127, 2600, ['ffd3de', 'ffc0d0', 'fbe3e8', 'f7a9c0'], 3.1, acik * (uzak > 5))
+    return serpinti(t, 128, 700, ['ffd3de', 'ffc6d4', 'fdeaee'], 2.4, KUM * .7)
+
+
+def hayalet():
+    ton = np.clip(derin + .14 * (gurultu(131, 4) - .5), 0, 1)
+    su = gecis(ton, [(0, '8fb8a0'), (.06, '5d9088'), (.18, '3b6a6e'), (.45, '284c56'), (.75, '1e3a46'), (1, '182f3b')])
+    su *= (1 - .45 * golge)[..., None]
+    su = ekran(su, kopuk[..., None] * 1.3 * renk('9fd8bc'))
+    su = ekran(su, parilti(132, .80, .10)[..., None] * renk('bfe8d4') * .28)
+    bitki = gecis(isik, [(0, '0b1116'), (.35, '1c2a2c'), (.6, '35484a'), (.82, '627470'), (1, 'a4b4a4')])
+    bitki = karis(bitki, gecis(isik, [(0, '120e1a'), (.4, '2e2840'), (.75, '5a5072'), (1, '9c92ac')]), st(.42, .62, gurultu(133, 5, 3)) * .8)
+    kumr = gecis(np.clip(isik_t + .12 * (gurultu(134, 22, 4) - .5), 0, 1), [(0, '232c30'), (.6, '56666a'), (.85, '7d8d8c'), (1, 'a3b1aa')])
+    diger = im * renk('8a9c98') * .82
+    k = karis(karis(diger, kumr, KUM_T), bitki, BITKI_T)
+    nes = karis(gecis(isik, [(0, '10252a'), (.45, '2f5a58'), (.75, '64988a'), (1, 'b4dcc4')]), im * renk('88a8a0'), .25)
+    t = birles(su, k, nes)
+    # Sis: adaların ve kıyıların üstünde, orta geçit açık
+    n = gurultu(135, 3, 5, .8, 1.7); sis = st(.40, .82, n) * (.30 + .70 * st(.10, .34, np.abs(xx - .5 + .04 * np.sin(yy * 9)))) * .46
+    t = karis(t, renk('a9c4bc'), sis)
+    return ekran(t, isiklar(EVLER, 46, '7dffb4') * .72 + isiklar([(330, 612), (690, 300), (388, 930), (636, 700), (372, 250)], 30, '7dffb4') * .42)
+
+
+def sonbahar():
+    ton = np.clip(derin + .10 * (gurultu(141, 4) - .5), 0, 1)
+    su = gecis(ton, [(0, 'cfeae0'), (.06, '8cc8c4'), (.18, '4c9aa6'), (.45, '2c758c'), (.75, '205d78'), (1, '1b4f6a')])
+    su *= (1 - .32 * golge)[..., None]
+    su = ekran(su, kopuk[..., None] * 1.5); su = ekran(su, parilti(142, .80, .11)[..., None] * renk('ffe8c0') * .36)
+    n = gurultu(143, 15, 3); ny = np.clip(isik * 1.06, 0, 1)
+    tur = gecis(ny, [(0, '48220f'), (.35, '95501f'), (.65, 'd48a42'), (1, 'f7d79a')])
+    kiz = gecis(ny, [(0, '3c1411'), (.35, '82332a'), (.65, 'bd5a42'), (1, 'f0b08a')])
+    sar = gecis(ny, [(0, '443412'), (.35, '94782c'), (.65, 'd2b256'), (1, 'f7eab0')])
+    bitki = karis(karis(tur, kiz, st(.50, .60, n)), sar, st(.44, .36, n))
+    kumr = gecis(isik_t, [(0, '6a4a30'), (.6, 'c7a274'), (.85, 'ecd3a6'), (1, 'fbeed2')])
+    k = karis(karis(im * renk('ffe2bc'), kumr, KUM), bitki, BITKI)
+    nes = karis(im * renk('d8d0b8'), gecis(isik, [(0, '1f5264'), (.5, '6fa8a6'), (1, 'f4dfb0')]), .55)
+    t = birles(su, k, nes)
+    ac = np.clip(st(110, 10, uzak + 50 * (gurultu(144, 6) - .5)) * .55 + .012, 0, 1) * (1 - K) * (uzak > 5)
+    t = serpinti(t, 145, 1500, ['e8822a', 'd9502e', 'f0c040', 'b8521c'], 3.6, ac, .5)
+    return serpinti(t, 146, 500, ['e8822a', 'd9502e', 'f0c040'], 3.0, KUM * .6, .5)
+
+
+def lavanta():
+    ton = np.clip(derin + .10 * (gurultu(151, 4) - .5), 0, 1)
+    su = gecis(ton, [(0, 'eaf6fb'), (.07, 'bfdcee'), (.2, '8dbade'), (.45, '6a9aca'), (.75, '5582b8'), (1, '4a74aa')])
+    su *= (1 - .24 * golge)[..., None]
+    su = ekran(su, kopuk[..., None] * 1.5); su = ekran(su, parilti(152, .80, .11)[..., None] * renk('fff2ff') * .40)
+    ny = np.clip(isik * 1.05, 0, 1); n = gurultu(153, 6, 4)
+    mor = gecis(ny, [(0, '372b58'), (.3, '655394'), (.58, '9a86c6'), (.8, 'c6b6e6'), (1, 'f2eafc')])
+    yes = gecis(ny, [(0, '20402e'), (.4, '4d7f56'), (.7, '94b884'), (1, 'e2ecc4')])
+    sira = .5 + .5 * np.sin((xx * .5 + yy + .03 * (gurultu(154, 5) - .5)) * 260)      # tarla sıraları
+    bitki = karis(mor * (.90 + .16 * sira)[..., None], yes, st(.50, .62, n) * .92)
+    kumr = gecis(isik_t, [(0, '7d6c72'), (.6, 'd2c2bc'), (.85, 'f4e9dc'), (1, 'fffaf2')])
+    k = karis(karis(im * renk('f4e8ff'), kumr, KUM), bitki, BITKI)
+    nes = karis(im * renk('e2d8ff'), gecis(isik, [(0, '4a5fa0'), (.5, 'a0b0e4'), (1, 'f2e6ff')]), .45)
+    return birles(su, k, nes)
+
+
+def vaha():
+    ton = np.clip(derin + .10 * (gurultu(161, 4) - .5), 0, 1)
+    su = gecis(ton, [(0, 'dff7cf'), (.07, '9fe4c0'), (.2, '56c4ae'), (.45, '2fa39c'), (.75, '22878a'), (1, '1c767e')])
+    su *= (1 - .30 * golge)[..., None]
+    su = ekran(su, kopuk[..., None] * 1.6); su = ekran(su, parilti(162, .79, .11)[..., None] * renk('fff2c0') * .42)
+    kumul = .5 + .5 * np.sin((yy * 1.0 + xx * .35 + .10 * (gurultu(163, 4, 4) - .5)) * 210)
+    n = gurultu(164, 7, 4)
+    kumr = gecis(np.clip(isik_t + .05 * (kumul - .5), 0, 1), [(0, '7a4a1c'), (.6, 'd49a4c'), (.85, 'f4cb80'), (1, 'ffe9b4')])
+    dun = gecis(np.clip(.62 + .16 * (kumul - .5) + .22 * (blur(isik, 5) - .4) + .30 * (n - .5), 0, 1), [(0, '9a5f24'), (.4, 'cf9142'), (.7, 'edbd6c'), (1, 'ffe2a4')])
+    ny = np.clip(isik * 1.05, 0, 1)
+    yes = gecis(ny, [(0, '23360f'), (.35, '55701f'), (.65, '93a83a'), (1, 'e6e48a')])
+    bitki = karis(yes, dun, st(.50, .57, n) * st(.75, .35, isik * .6 + .1))              # yeşillik kümeler halinde, arası kumul
+    k = karis(karis(im * renk('ffe2ac'), kumr, KUM), bitki, BITKI)
+    nes = karis(im * renk('ffe8c0'), gecis(isik, [(0, '2a7a70'), (.5, '8fc49c'), (1, 'fff0b8')]), .5)
+    return birles(su, k, nes)
+
+
+def yagmur():
+    ton = np.clip(derin + .16 * (gurultu(171, 4) - .5), 0, 1)
+    su = gecis(ton, [(0, 'b4cdd6'), (.06, '86a9b8'), (.18, '5d8499'), (.45, '446a82'), (.75, '37586f'), (1, '2f4c62')])
+    su *= (1 - .32 * golge)[..., None]
+    su = ekran(su, kopuk[..., None] * 1.5 * renk('d4e6ee'))
+    # yağmur halkaları
+    r = np.random.default_rng(172)
+    def halka(m, S):
+        for _ in range(420):
+            x, y = r.random(2) * N; b = 3 + 9 * r.random() ** 2; p = int(70 + 150 * r.random())
+            for q in ((1, .55) if b > 7 else (1,)): cv2.ellipse(m, (int(x * S), int(y * S)), (int(b * q * S), int(b * q * .72 * S)), 0, 0, 360, p, S, cv2.LINE_AA)
+    su = ekran(su, (cizgi(halka, bl=.6) * (1 - K) * (1 - NESNE) * .62)[..., None] * renk('d8eaf2'))
+    bitki = gecis(isik, [(0, '0f2420'), (.35, '274a3c'), (.6, '4a7358'), (.82, '86a682'), (1, 'cbdab8')])
+    kumr = gecis(isik_t, [(0, '4a4a46'), (.6, '96917f'), (.85, 'bdb7a2'), (1, 'dcd8c8')])
+    k = karis(karis(im * renk('b4bcbc'), kumr, KUM), bitki, BITKI)
+    k = ekran(k, isiklar(EVLER, 34, 'ffc070') * .62)
+    nes = karis(im * renk('a8bcc4'), gecis(isik, [(0, '2a4656'), (.5, '7094a0'), (1, 'd4e4e4')]), .5)
+    return birles(su, k, nes)
+
+
 def uzay(cikti):  # Space.js'in gezegen yüzeyi (yatayda dikişsiz) ve halkası
     G, Y = 768, 192; r = np.random.default_rng(9); x = np.linspace(0, 2 * np.pi, G, False)[None, :]; y = np.linspace(0, 1, Y)[:, None]
     kay = sum(a * np.sin(k * x + p + y * q) for a, k, p, q in zip((.022, .014, .010, .007), (2, 3, 5, 9), r.random(4) * 6, (9, -14, 22, 30)))
@@ -274,7 +475,8 @@ def uzay(cikti):  # Space.js'in gezegen yüzeyi (yatayda dikişsiz) ve halkası
     Image.fromarray((np.dstack([c, np.clip(m * .82, 0, 1)]) * 255).astype(np.uint8), 'RGBA').save(os.path.join(cikti, 'halka.webp'), quality=88, method=6)
 
 
-TEMALAR = {'gunbatimi': gunbatimi, 'mehtap': mehtap, 'buzul': buzul, 'volkan': volkan, 'galaksi': galaksi}
+TEMALAR = {'gunbatimi': gunbatimi, 'mehtap': mehtap, 'buzul': buzul, 'volkan': volkan, 'galaksi': galaksi,
+           'atlantis': atlantis, 'kutup': kutup, 'sakura': sakura, 'hayalet': hayalet, 'sonbahar': sonbahar, 'lavanta': lavanta, 'vaha': vaha, 'yagmur': yagmur}
 if __name__ == '__main__':
     cikti = sys.argv[1]; os.makedirs(cikti, exist_ok=True)
     if 'uzay' in sys.argv: uzay(cikti); sys.exit()

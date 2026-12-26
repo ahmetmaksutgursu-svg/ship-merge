@@ -399,9 +399,17 @@ KORSAN = dict(
     mehtap=dict(yelken='#2f8fa8', on='#46b4c4', kenar='#062634', govde='#2c4676', tahtaE='#060d24', direk='#4a6a9c', flama='#8df8ff', serit='#8df8ff', top='#7ff4ff'),
     buzul=dict(yelken='#b9ddf0', on='#dcf1fb', kenar='#2c5f80', govde='#5f9cc0', tahtaE='#123a56', direk='#8fb8d0', flama='#2f86c4', serit='#ffffff', top='#0f3550'),
     volkan=dict(yelken='#3c2222', on='#4e2a28', kenar='#d9520f', govde='#3a2c2e', tahtaE='#0e0506', direk='#5a3a30', flama='#ff6a1a', serit='#ff8a2a', top='#ffb02a'),
-    galaksi=dict(yelken='#4a4280', on='#655aa0', kenar='#14102c', govde='#39345e', tahtaE='#0d0a1e', direk='#8c86b4', flama='#c9a0b4', serit='#c3bfe0', top='#a9c4d8'))
+    galaksi=dict(yelken='#4a4280', on='#655aa0', kenar='#14102c', govde='#39345e', tahtaE='#0d0a1e', direk='#8c86b4', flama='#c9a0b4', serit='#c3bfe0', top='#a9c4d8'),
+    atlantis=dict(yelken='#17606a', on='#1f7f86', kenar='#04242a', govde='#5f8f86', tahtaE='#0a2c2e', direk='#c9a04a', flama='#ffd27a', serit='#ffe2a0', top='#0c3a40'),
+    kutup=dict(yelken='#27517c', on='#35709a', kenar='#071c34', govde='#46688c', tahtaE='#0a1c30', direk='#7fa6c4', flama='#5ff0b4', serit='#9ff5d4', top='#66e8b8'),
+    sakura=dict(yelken='#c65f86', on='#e07f9f', kenar='#4c1830', govde='#a05a44', tahtaE='#3a1614', direk='#c08a68', flama='#fff0f3', serit='#ffe0e8', top='#4c1c22'),
+    hayalet=dict(yelken='#8aa79c', on='#a9c2b4', kenar='#1c302e', govde='#465652', tahtaE='#10191a', direk='#6d7f78', flama='#7dffb4', serit='#7dffb4', top='#8dffc0'),
+    sonbahar=dict(yelken='#8a3a24', on='#ab5230', kenar='#33100a', govde='#8a5a2c', tahtaE='#2a1408', direk='#9a6a38', flama='#e8b84a', serit='#ffd98a', top='#2c150a'),
+    lavanta=dict(yelken='#6c5a9e', on='#8a78bc', kenar='#231a40', govde='#9a7458', tahtaE='#2e1c1c', direk='#b08c70', flama='#f0e4ff', serit='#e2d4fa', top='#33233a'),
+    vaha=dict(yelken='#c79a52', on='#e4bd74', kenar='#4a2f10', govde='#a8682e', tahtaE='#381c08', direk='#8a5a2a', flama='#2fa39c', serit='#fff0c0', top='#3a2008'),
+    yagmur=dict(yelken='#4c6476', on='#637e90', kenar='#16232e', govde='#6e5a48', tahtaE='#1e1610', direk='#7d6a56', flama='#ffc070', serit='#c4d6de', top='#1e2228'))
 # Melih Tuğra'nın kalyonu her temada kızıl yelkenlidir; gövde temaya uyar
-MELIH = {k: dict(v, yelken='#8f1420', on='#b01c28', kenar='#2c0408', flama='#1a1c24', govde={'mercan': '#3b3540', 'gunbatimi': '#5a2a4a', 'mehtap': '#1f3560', 'buzul': '#3f7598', 'volkan': '#2a2022', 'galaksi': '#2f2950'}[k], direk='#c9952e', serit=G, top=v['top'] if k in ('mehtap', 'galaksi') else '#ff7a1e', tahtaE='#0d0a10') for k, v in KORSAN.items()}
+MELIH = {k: dict(v, yelken='#8f1420', on='#b01c28', kenar='#2c0408', flama='#1a1c24', govde={'mercan': '#3b3540', 'gunbatimi': '#5a2a4a', 'mehtap': '#1f3560', 'buzul': '#3f7598', 'volkan': '#2a2022', 'galaksi': '#2f2950', 'atlantis': '#1f4a4e', 'kutup': '#1c3a5a', 'sakura': '#5e2c3c', 'hayalet': '#26302f', 'sonbahar': '#4a2616', 'lavanta': '#3c3058', 'vaha': '#5a3a1c', 'yagmur': '#2c3a46'}[k], direk='#c9952e', serit=G, top=v['top'] if k in ('mehtap', 'galaksi') else '#ff7a1e', tahtaE='#0d0a10') for k, v in KORSAN.items()}
 
 
 def korsan(s, tema='mercan', usta=False):
@@ -424,6 +432,12 @@ def korsan(s, tema='mercan', usta=False):
     for x in (-104, -44, 16, 76):
         s.plate(rect(x, K + 98, 34, 27, 5), r['top'], b=4, sh=0, o=3, edge=r['serit'])
         s.dome(x, K + 98, 9, '#6b7a8d', 2, 0)
+    if tema in ('kutup', 'hayalet', 'atlantis'):  # ışıyan gövde ve fenerler
+        c = {'kutup': '#5ff0b4', 'hayalet': '#7dffb4', 'atlantis': '#ffd27a'}[tema]
+        s.glow([(-180, K + 30), (0, K + 40), (186, K + 24)], c, 5, .5)
+        for x in (-150, 164): s.orb(x, K + 6, 15, c)
+    elif tema == 'sakura':  # yelkenlere konmuş çiçekler
+        for x, y, z in ((-116, -88, 9), (-66, -22, 8), (-26, -112, 10), (92, -96, 9), (96, -4, 8), (-24, 2, 7), (140, -50, 8)): s.plate(yildiz(x, K + y, z, .55, 5), '#fff4f6', b=2, sh=0, o=1.6, edge='#a84a6c')
     if tema == 'mehtap':  # hayalet gemi: yelkenler ve gövde hafifçe ışır
         s.glow([(-180, K + 30), (0, K + 40), (186, K + 24)], '#6ff5ff', 5, .55); s.glow([(30, K - 176), (30, K - 140)], '#6ff5ff', 7, .5)
         for x in (-150, 164): s.orb(x, K + 6, 15, '#8df8ff')
@@ -563,6 +577,35 @@ def hazine(s):  # hazine çarkı: içinden ne çıkacağı belli olmayan, ağzı
     s.plate(rect(0, K + 6, 312, 34, 9), G, b=9, sh=6, o=4.4, edge=GD, spec=1)
     s.plate(ell(0, K + 62, 42), G, b=11, sh=8, o=4.4, edge=GD, spec=1)
     s.plate(yildiz(0, K + 64, 27), '#ffffff', b=5, sh=0, o=2.6, edge='#7a1a80')
+
+
+def carksandigi(s):  # çarkın tema sandığı: deniz mavisi sandık, içinden boya damlaları yükselir
+    for a in range(-60, 61, 24):
+        s.glow([(0, K - 6), (184 * math.sin(math.radians(a)), K - 6 - 184 * math.cos(math.radians(a)))], '#a8ffe6', 14, .45)
+    s.plate([(-132, K - 34), (-120, K - 112), (-84, K - 140), (84, K - 140), (120, K - 112), (132, K - 34)], '#0f7f86', b=15, sh=8, o=5, edge='#04292e')
+    s.plate([(-108, K - 40), (-98, K - 100), (-72, K - 118), (72, K - 118), (98, K - 100), (108, K - 40)], '#06383e', b=8, sh=0, o=3, edge='#04292e')
+    for d in (-1, 1):
+        s.plate([(d * 92, K - 138), (d * 116, K - 114), (d * 130, K - 34), (d * 102, K - 34)], G, b=6, sh=4, o=3.4, edge=GD, spec=.9)
+    s.plate(ell(0, K - 16, 118, 42), '#bff5e6', b=18, sh=0, o=3, edge='#0a4a4e', spec=1)
+    for x, y, z, c in ((-66, -52, 34, '#ff7a5a'), (66, -52, 34, '#a878f0'), (0, -78, 42, '#ffc83e')):
+        s.plate(spline([(x, K + y - z * 1.5), (x + z * .8, K + y - z * .1), (x + z * .55, K + y + z * .75), (x, K + y + z), (x - z * .55, K + y + z * .75), (x - z * .8, K + y - z * .1)], 10, closed=True), c, b=14, sh=6, o=4.2, edge='#14262e', spec=1.2)
+    s.plate([(-146, K - 4), (146, K - 4), (130, K + 136), (-130, K + 136)], '#16a0a0', b=17, sh=10, o=5, edge='#04292e')
+    for d in (-1, 1):
+        s.plate([(d * 92, K - 4), (d * 124, K - 4), (d * 112, K + 136), (d * 82, K + 136)], G, b=7, sh=5, o=3.4, edge=GD, spec=.9)
+    s.plate(rect(0, K + 6, 312, 34, 9), G, b=9, sh=6, o=4.4, edge=GD, spec=1)
+    s.plate(ell(0, K + 62, 42), G, b=11, sh=8, o=4.4, edge=GD, spec=1)
+    s.plate(ell(0, K + 62, 25), '#0f7f86', b=6, sh=0, o=2.6, edge='#04292e', spec=1)
+
+
+def carksandigi_kapali(s):
+    l = [(-146, K - 6)] + spline([(-140, K - 52), (-104, K - 106), (0, K - 122), (104, K - 106), (140, K - 52)]) + [(146, K - 6)]
+    s.plate(l, '#1aa5a5', b=32, sh=9, o=5, edge='#04292e', spec=.5)
+    s.plate([(-146, K - 4), (146, K - 4), (130, K + 136), (-130, K + 136)], '#16a0a0', b=17, sh=10, o=5, edge='#04292e')
+    for d in (-1, 1):
+        s.plate([(d * 90, K - 111), (d * 118, K - 96), (d * 124, K - 4), (d * 112, K + 136), (d * 82, K + 136), (d * 92, K - 4)], G, b=7, sh=5, o=3.4, edge=GD, spec=.9)
+    s.plate(rect(0, K - 2, 312, 34, 9), G, b=9, sh=6, o=4.4, edge=GD, spec=1)
+    s.plate(ell(0, K + 26, 46), G, b=11, sh=8, o=4.4, edge=GD, spec=1)
+    for x, y, c in ((-15, 34, '#ff7a5a'), (15, 34, '#a878f0'), (0, 10, '#6ff0d0')): s.plate(ell(x, K + y, 13), c, b=5, sh=0, o=2.6, edge='#14262e', spec=1)
 
 
 def tema(s):  # tema mağazası: boya paleti ve fırça
@@ -707,7 +750,7 @@ def batarya(s):  # top bataryası: taş siperde altın çemberli top
     su(s, 134)
 
 
-HEPSI = dict(liman=liman, tersane=tersane, vinc=vinc, kule=kule, ambar=ambar, batarya=batarya, cizme=cizme, marti=marti, tema=tema, melih=melih, melihgemi=melihgemi, boynuz=boynuz, hazine=hazine, barut=barut, harita=harita, kalkan=kalkan, dumen=dumen, kasif=kasif, kaptan=kaptan, korsan=korsan, durbun=durbun, kumsaati=kumsaati, muhur=muhur, fener=fener, album=album, pusula=pusula, altincapa=altincapa, inci=inci, disli=disli, amblem=amblem, ayar=ayar, gorev=gorev, gunluk=gunluk, kupa=kupa, madalya=madalya, cark=cark, simsek=simsek, altin=altin, elmas=elmas,
+HEPSI = dict(liman=liman, tersane=tersane, vinc=vinc, kule=kule, ambar=ambar, batarya=batarya, cizme=cizme, marti=marti, tema=tema, melih=melih, melihgemi=melihgemi, boynuz=boynuz, carksandigi=carksandigi, carksandigi_kapali=carksandigi_kapali, hazine=hazine, barut=barut, harita=harita, kalkan=kalkan, dumen=dumen, kasif=kasif, kaptan=kaptan, korsan=korsan, durbun=durbun, kumsaati=kumsaati, muhur=muhur, fener=fener, album=album, pusula=pusula, altincapa=altincapa, inci=inci, disli=disli, amblem=amblem, ayar=ayar, gorev=gorev, gunluk=gunluk, kupa=kupa, madalya=madalya, cark=cark, simsek=simsek, altin=altin, elmas=elmas,
              roket=roket, kese=kese, sandik=sandik, denizalti=denizalti, zincir=zincir, kasa=kasa, bayrak=bayrak, yildiz=yildizs, hesap=hesap)
 
 HEPSI.update({f'{f.__name__}_{k}': (lambda s, f=f, k=k: f(s, k)) for f in (korsan, melihgemi) for k in KORSAN if k != 'mercan'})

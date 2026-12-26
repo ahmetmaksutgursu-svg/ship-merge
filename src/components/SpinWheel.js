@@ -69,15 +69,16 @@ const FILL = {
   efsane: ['url(#ckE)', 'url(#ckE)'],
   hazine: ['url(#ckH)', 'url(#ckH)'],
   trol: ['url(#ckT)', 'url(#ckT)'],
+  tema: ['url(#ckS)', 'url(#ckS)'],
 };
-const COLOR = { sik: '#7fe3ff', nadir: '#d9a6ff', efsane: '#ffd84d', hazine: '#ff8fe0', trol: '#c9d58a' };
-const TITLE = { sik: 'KAZANDIN', nadir: 'KAZANDIN', efsane: 'BÜYÜK ÖDÜL', hazine: 'BÜYÜK ŞANS' };
+const COLOR = { sik: '#7fe3ff', nadir: '#d9a6ff', efsane: '#ffd84d', hazine: '#ff8fe0', trol: '#c9d58a', tema: '#7dffe0' };
+const TITLE = { sik: 'KAZANDIN', nadir: 'KAZANDIN', efsane: 'BÜYÜK ÖDÜL', hazine: 'BÜYÜK ŞANS', tema: 'TEMA ZAMANI' };
 // Trol dilimlerin başlıkları; her seferinde biri seçilir
 const TROLL = {
   bos: ['OLTAYA TAKILDI', 'DİĞER TEKİ DE BİZDE', '43 NUMARA, GÜLE GÜLE GİY'],
   marti: ['HIRSIZ VAR', 'SİMİT SANDI', 'GAK DEDİ, GİTTİ'],
 };
-const titleOf = (r) => (r.rarity === 'trol' ? TROLL[r.type][Math.floor(Math.random() * TROLL[r.type].length)] : TITLE[r.rarity]);
+const titleOf = (r) => (r.type === 'marti' && !r.val ? 'BÖ!' : r.rarity === 'trol' ? TROLL[r.type][Math.floor(Math.random() * TROLL[r.type].length)] : TITLE[r.rarity]);
 const LIST = [...ITEMS].sort((a, b) => b.chance - a.chance);
 
 // Her dilimin açısı şansıyla birebir orantılıdır
@@ -93,8 +94,8 @@ const Grad = ({ id, a, b }) => (
   </radialGradient>
 );
 
-// isTreasure: hazine çarkı; elmasla değil, kazanılan hakla (spins) çevrilir. isWaiting: hazine çarkı birazdan açılacak
-export default function SpinWheel({ rewards, diamonds, cost, spins, isTreasure, isWaiting, owned, onStart, onFinish, onBack }) {
+// isTreasure: hazine çarkı; elmasla değil, kazanılan hakla (spins) çevrilir. waitText: hazine çarkı ya da çark sandığı birazdan açılacak
+export default function SpinWheel({ rewards, diamonds, cost, spins, isTreasure, waitText, owned, onStart, onFinish, onBack }) {
   const parts = slices(rewards);
   const treasure = parts.find((_, i) => rewards[i].type === 'treasure');
   const treasureMid = treasure ? treasure.mid : null;
@@ -116,7 +117,7 @@ export default function SpinWheel({ rewards, diamonds, cost, spins, isTreasure, 
 
   useEffect(() => () => { cancelAnimationFrame(rafRef.current); clearTimeout(waitRef.current); clearTimeout(calmRef.current); }, []);
 
-  const canSpin = !spinning && !isWaiting && (isTreasure ? spins > 0 : diamonds >= cost);
+  const canSpin = !spinning && !waitText && (isTreasure ? spins > 0 : diamonds >= cost);
   const canSeries = canSpin && !isTreasure && diamonds >= cost * SERIES;
   const isDone = isTreasure && !spinning && !spins; // hak bitti, düğme ana çarka döndürür
 
@@ -244,7 +245,7 @@ export default function SpinWheel({ rewards, diamonds, cost, spins, isTreasure, 
       <svg viewBox="-196 -206 392 402" className={spinning ? 'ck-hizli' : ''} style={{ width: '100%', display: 'block', userSelect: 'none', fontFamily: 'system-ui, sans-serif' }}>
         <defs>
           <Grad id="ckA" a="#1d6fb0" b="#0c3a6b" /><Grad id="ckB" a="#17a3b8" b="#08596f" />
-          <Grad id="ckN" a="#9a55e8" b="#4a1b8f" /><Grad id="ckE" a="#ffe27a" b="#d98a06" /><Grad id="ckH" a="#ffb3ec" b="#e0189f" /><Grad id="ckT" a="#7f8a4a" b="#3b4320" />
+          <Grad id="ckN" a="#9a55e8" b="#4a1b8f" /><Grad id="ckE" a="#ffe27a" b="#d98a06" /><Grad id="ckH" a="#ffb3ec" b="#e0189f" /><Grad id="ckT" a="#7f8a4a" b="#3b4320" /><Grad id="ckS" a="#6ff0d8" b="#0a8f8a" />
           <linearGradient id="ckGold" x1="0" y1="0" x2="1" y2="1">
             <stop offset="0" stopColor="#fff0b0" /><stop offset=".35" stopColor="#e8b030" /><stop offset=".7" stopColor="#8f5a0a" /><stop offset="1" stopColor="#f2c650" />
           </linearGradient>
@@ -351,19 +352,19 @@ export default function SpinWheel({ rewards, diamonds, cost, spins, isTreasure, 
             </View>
           </div>
         ) : (
-          <Text style={{ color: '#cfe0f5', textAlign: 'center', fontSize: 13 }}>{spinning ? 'Dümen dönüyor…' : isTreasure ? 'Elinle savur ya da düğmeye bas. Bir hazine kesin senin, dilimler şansları kadar geniş.' : 'Elinle savur ya da düğmeye bas. Dilimler şansları kadar geniş: yıldızlı olan hazine çarkını açar, yeşiller şaka yapar.'}</Text>
+          <Text style={{ color: '#cfe0f5', textAlign: 'center', fontSize: 13 }}>{spinning ? 'Dümen dönüyor…' : isTreasure ? 'Elinle savur ya da düğmeye bas. Bir hazine kesin senin, dilimler şansları kadar geniş.' : 'Elinle savur ya da düğmeye bas. Dilimler şansları kadar geniş: yıldızlı olan hazine çarkını, sandıklı olan tema sandığını açar; yeşiller şaka yapar.'}</Text>
         )}
       </View>
 
       <View style={{ flexDirection: 'row', gap: 8, alignSelf: 'stretch', marginTop: 8 }}>
       <TouchableOpacity onPress={spinning ? skipNow : isDone ? goBack : () => spin(1)} disabled={!canSpin && !isDone && !spinning} style={{ flex: 1, paddingVertical: 13, borderRadius: 14, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', backgroundColor: canSpin ? '#FFC832' : isDone || spinning ? '#1d4f94' : '#3a4a63', borderBottomWidth: 4, borderBottomColor: canSpin ? '#B9780F' : isDone || spinning ? '#0c2650' : '#263448' }}>
         <Text style={{ color: canSpin ? '#3b2300' : isDone || spinning ? '#fff' : '#9fb0c8', fontWeight: '800', fontSize: 16 }}>
-          {spinning ? 'Atla' : isWaiting ? 'Hazine çarkı açılıyor…' : isDone ? 'Kaptanın çarkına dön' : isTreasure ? 'Hazineyi çevir' : diamonds < cost ? `${cost} elmas gerekli` : `Çevir: ${cost}`}
+          {spinning ? 'Atla' : waitText ? waitText : isDone ? 'Kaptanın çarkına dön' : isTreasure ? 'Hazineyi çevir' : diamonds < cost ? `${cost} elmas gerekli` : `Çevir: ${cost}`}
         </Text>
         {canSpin && !isTreasure && <Ico n="elmas" s={22} style={{ marginLeft: 6 }} />}
       </TouchableOpacity>
 
-      {!isTreasure && !spinning && !isWaiting && (
+      {!isTreasure && !spinning && !waitText && (
         <TouchableOpacity onPress={() => spin(SERIES)} disabled={!canSeries} style={{ flex: 1, paddingVertical: 13, borderRadius: 14, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', backgroundColor: canSeries ? '#2f8fe0' : '#3a4a63', borderBottomWidth: 4, borderBottomColor: canSeries ? '#154f86' : '#263448' }}>
           <Text style={{ color: canSeries ? '#fff' : '#9fb0c8', fontWeight: '800', fontSize: 16 }}>{`${SERIES} kez: ${cost * SERIES}`}</Text>
           <Ico n="elmas" s={22} style={{ marginLeft: 6, opacity: canSeries ? 1 : 0.5 }} />

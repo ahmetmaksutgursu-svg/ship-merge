@@ -2,12 +2,13 @@ import React, { memo, useState, useEffect, useRef, useMemo } from 'react';
 import { StyleSheet, View, Text, TouchableOpacity, Image, StatusBar, useWindowDimensions, Switch, AppState } from 'react-native';
 import { Backdrop, Chest, Draggable, LapRunner, Sea } from './src/components/Sea';
 import { LinearGradient } from 'expo-linear-gradient';
+import ThemeChest from './src/components/ThemeChest';
 import ThemeShop, { ThemeTry } from './src/components/ThemeShop';
 import { harborList, harborPerks, harborTotal } from './src/constants/harbor';
 import { TITLES, isEarned } from './src/constants/titles';
 import Harbor from './src/components/Harbor';
 import Titles, { TitleRow } from './src/components/Titles';
-import { DEFAULT_SKIN, LOOKS, perksOf, skinOf, veteranGems } from './src/constants/skins';
+import { DEFAULT_SKIN, LOOKS, countFeatured, perksOf, rollSkin, skinOf, veteranGems } from './src/constants/skins';
 import SpinWheel, { isSkipOn } from './src/components/SpinWheel';
 import MathCheck from './src/components/MathCheck';
 import AuthScreen from './src/components/AuthScreen';
@@ -71,6 +72,14 @@ const SKIN_IMAGES = {
   buzul: require('./assets/temalar/buzul.webp'),
   volkan: require('./assets/temalar/volkan.webp'),
   galaksi: require('./assets/temalar/galaksi.webp'),
+  atlantis: require('./assets/temalar/atlantis.webp'),
+  kutup: require('./assets/temalar/kutup.webp'),
+  sakura: require('./assets/temalar/sakura.webp'),
+  hayalet: require('./assets/temalar/hayalet.webp'),
+  sonbahar: require('./assets/temalar/sonbahar.webp'),
+  lavanta: require('./assets/temalar/lavanta.webp'),
+  vaha: require('./assets/temalar/vaha.webp'),
+  yagmur: require('./assets/temalar/yagmur.webp'),
 };
 
 const DAILY_REWARDS = [
@@ -583,7 +592,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
           clock.scoutGems = 0;
           setDiamonds(d => d + gems);
           live.meet({ who: gems > SCOUT_COST ? 'bol' : 'az', gems });
-        } else if (clock.boss >= BOSS_EVERY) live.meet({ who: 'melih', gems: BOSS_GEMS }); // sayaç savaş bitince sıfırlanır: sayfayı yenileyen kaçamaz
+        } else if (clock.boss >= BOSS_EVERY) live.meet({ who: 'melih', gems: BOSS_GEMS + perksRef.current.boss }); // sayaç savaş bitince sıfırlanır: sayfayı yenileyen kaçamaz
         else if (clock.tax >= TAX_EVERY) { clock.tax = 0; live.meet({ who: 'kaptan', gems: TAX_COST }); }
         else if (clock.scout >= SCOUT_EVERY && !clock.scoutGems && live.diamonds >= SCOUT_COST) { clock.scout = 0; live.meet({ who: 'kasif', gems: SCOUT_COST }); }
         else if (clock.raid >= RAID_EVERY) live.startRaid(false);
@@ -728,6 +737,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
   const [isRepaid, setIsRepaid] = useState(() => !saved || from('telafi', false)); // eski kayıtlara bir kez verilen elmas (veteranGems)
   const [knowsLaps, setKnowsLaps] = useState(() => from('turBilgi', false)); // elmas turu tanıtım kartını gördü mü
   const [keys, setKeys] = useState(() => from('hazineHakki', 0)); // henüz çevrilmemiş hazine çarkı
+  const [boxes, setBoxes] = useState(() => from('sandikHakki', 0)); // henüz açılmamış çark sandığı
   const [album, setAlbum] = useState(() => from('album', [])); // ödülü alınan temalar
   const [isAlbumOpen, setIsAlbumOpen] = useState(false);
   const [milestones, setMilestones] = useState(() => from('odul', [])); // elması verilen büyük seviyeler (economy.js MILESTONES)
@@ -768,7 +778,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
   const [saveFailed, setSaveFailed] = useState(false);
   snapshotRef.current = player && player.type === 'google' ? {
     id: player.id,
-    data: { name: player.name, stats, clock, coins, diamonds, playerLevel, playerXp, soundEnabled, soundVolume, musicEnabled, musicVolume, vibrationEnabled, topLevel, registerDate, totalEarnedCoins, chestsOpened, shipsBought, currentDailyDay, lastClaimTime, claimedStages, purchaseCounts, items, temalar: skins, tema: skin, liman: port, unvan: title, telafi: isRepaid, turBilgi: knowsLaps, hazineHakki: keys, album, odul: milestones, gunluk: daily, hediye: gift, grid, trackShips, isQuizOpen },
+    data: { name: player.name, stats, clock, coins, diamonds, playerLevel, playerXp, soundEnabled, soundVolume, musicEnabled, musicVolume, vibrationEnabled, topLevel, registerDate, totalEarnedCoins, chestsOpened, shipsBought, currentDailyDay, lastClaimTime, claimedStages, purchaseCounts, items, temalar: skins, tema: skin, liman: port, unvan: title, telafi: isRepaid, turBilgi: knowsLaps, hazineHakki: keys, sandikHakki: boxes, album, odul: milestones, gunluk: daily, hediye: gift, grid, trackShips, isQuizOpen },
   } : null;
   const persist = () => {
     const s = snapshotRef.current;
@@ -861,15 +871,16 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
   const canAffordQuick = coins >= quickBuyCost;
 
   const [isSpinOpen, setIsSpinOpen] = useState(false);
-  const [isTreasureWheel, setIsTreasureWheel] = useState(false);
+  const [wheel, setWheel] = useState('cark'); // çark penceresinde görünen: 'cark', 'hazine' (hazine çarkı) ya da 'sandik' (çark sandığı)
+  const nextWheel = keys > 0 ? 'hazine' : boxes > 0 ? 'sandik' : 'cark';
   const spinCount = useRef(1); // son çevirişte kaç kez peş peşe döndü
-  const openWheel = () => { setIsTreasureWheel(keys > 0); setIsSpinOpen(true); };
-  // Hazine dilimi gelince ödül bir an görünür, sonra hazine çarkı açılır
+  const openWheel = () => { setWheel(nextWheel); setIsSpinOpen(true); };
+  // Hazine ya da sandık dilimi gelince ödül bir an görünür, sonra hazine çarkı ya da sandık açılır
   useEffect(() => {
-    if (!isSpinOpen || isTreasureWheel || isSpinning || !keys) return;
-    const timer = setTimeout(() => { play('reward'); setIsTreasureWheel(true); }, spinCount.current > 1 ? 2600 : isSkipOn() ? 900 : 1700); // beşlinin sonuçları okunabilsin
+    if (!isSpinOpen || wheel !== 'cark' || isSpinning || nextWheel === 'cark') return;
+    const timer = setTimeout(() => { play('reward'); setWheel(nextWheel); }, spinCount.current > 1 ? 2600 : isSkipOn() ? 900 : 1700); // beşlinin sonuçları okunabilsin
     return () => clearTimeout(timer);
-  }, [isSpinOpen, isTreasureWheel, isSpinning, keys]);
+  }, [isSpinOpen, wheel, isSpinning, nextWheel]);
 
   const [isBoostMenuOpen, setIsBoostMenuOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
@@ -927,14 +938,14 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
     if (!ship || ship.end || pausedRef.current) return;
     if (r.boss && r.boss.isGuarded) { play('kalkan'); return; }
     const hp = Math.max(0, ship.hp - (r.boss ? bossPower(items) : hitPower(items)));
-    const loot = hp > 0 ? null : giveLoot(r.boss ? { type: 'diamond', val: BOSS_GEMS } : r.isFleet ? rollLoot() : rollRaid());
+    const loot = hp > 0 ? null : giveLoot(r.boss ? { type: 'diamond', val: BOSS_GEMS + perks.boss } : r.isFleet ? rollLoot() : rollRaid());
     raidRef.current = { ...r, ships: r.ships.map((s, k) => (k === i ? { hp, end: hp > 0 ? null : 'batti', loot: r.isFleet || r.boss ? loot : null } : s)) }; // hızlı dokunuşlar ekran yenilenmeden de sayılsın
     setRaid(raidRef.current);
     play('top');
     if (hp > 0) return;
     bump('raids');
     play('win');
-    if (r.boss) { clock.boss = 0; bump('boss'); toast(`Korsan Melih Tuğra'yı yendin! ${BOSS_GEMS} elmas senin.`, 'melih'); }
+    if (r.boss) { clock.boss = 0; bump('boss'); toast(`Korsan Melih Tuğra'yı yendin! ${BOSS_GEMS + perks.boss} elmas senin.`, 'melih'); }
     else if (r.isFleet) { if (raidRef.current.ships.every(s => s.end)) toast('Korsan filosu battı, ganimet senin!', 'korsan'); }
     else if (loot.icon === 'sandik') toast(freeSlots > 0 ? 'Korsan battı: sandığı senin!' : 'Korsan battı. Sandığı yer açılınca inecek.', 'sandik');
     else toast(`Korsan battı: ${loot.text} ${loot.name}`, loot.icon);
@@ -1055,9 +1066,11 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
     ...SPIN_PRIZES.map((p) => {
       if (p.type === 'ship') { const val = Math.max(1, maxLevel - p.below); return { ...p, val, image: SHIP_IMAGES[val], label: `Seviye ${val} gemi`, tag: `Lv ${val}`, short: ['GEMİ', `LV ${val}`] }; }
       if (p.type === 'bos') return { ...p, label: 'Eski Çizme', tag: 'Boş', short: ['ÇİZME', 'BOŞ'] };
+      if (p.type === 'marti' && perks.marti) return { ...p, val: 0, label: 'Martı hayaletten korkup kaçtı', tag: 'Kaçtı', short: ['MARTI', 'KAÇTI'] };
       if (p.type === 'marti') return { ...p, label: `Martı ${p.val} elmasını kaptı`, tag: `-${p.val}`, short: [`-${p.val}`, 'ELMAS'] };
       if (p.type === 'coin') { const val = spinCoins(p.base, maxLevel); return { ...p, val, label: `${formatNumber(val)} Altın`, tag: formatNumber(val), short: [formatNumber(val), 'ALTIN'] }; }
       if (p.type === 'treasure') return { ...p, image: ICONS.hazine, label: 'Hazine çarkı', tag: 'Hazine' };
+      if (p.type === 'sandik') return { ...p, image: ICONS.carksandigi, label: 'Çark sandığı', tag: 'Tema' };
       const [amount, name] = p.type === 'diamond' ? [p.val, 'Elmas'] : [spinTime(p.val), p.type === 'income' ? '5x Altın' : '2x Hız'];
       return { ...p, label: `${amount} ${name}`, tag: String(amount), ...(p.weight > 5 && { short: [String(amount), name.toLocaleUpperCase('tr-TR')] }) };
     }),
@@ -1100,10 +1113,21 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
     else if (reward.type === 'ship') giveShip(reward.val);
     else if (reward.type === 'marti') { setDiamonds(d => Math.max(0, d - reward.val)); bump('marti'); }
     else if (reward.type === 'treasure') setKeys(n => n + 1);
+    else if (reward.type === 'sandik') setBoxes(n => n + 1);
     else if (reward.type === 'item') {
       if (items.includes(reward.key)) setDiamonds(d => d + reward.val);
       else setItems(list => (list.includes(reward.key) ? list : [...list, reward.key]));
     }
+  };
+  // Çark sandığı: sonuç dokunulduğu an belli olur ve hesaba işlenir, animasyon yalnızca gösterir
+  const openThemeChest = () => {
+    if (!boxes) return null;
+    const s = rollSkin();
+    const isNew = !skins.includes(s.key);
+    setBoxes(n => Math.max(0, n - 1));
+    if (isNew) setSkins(list => (list.includes(s.key) ? list : [...list, s.key]));
+    else setDiamonds(d => d + s.cost);
+    return { skin: s, isNew };
   };
   // Zaten girmiş oyuncu Google'dan döndü: belge bellekte tutulur, onayı yine düğmeye basarak kendisi verir
   useEffect(() => {
@@ -1120,7 +1144,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
     if (!owed.length) return;
     handleSpinFinish(owed);
     const { type, val } = owed[0];
-    toast(owed.some(r => r.type === 'treasure') ? 'Hazine çarkı seni bekliyor: Çark düğmesine dokun.' : owed.length > 1 ? `Yarım kalan ${owed.length} çevirişin sonucu hesabına işlendi.` : type === 'bos' ? 'Yarım kalan çarktan eski bir çizme çıktı.' : type === 'marti' ? `Yarım kalan çarkta martı ${val} elmasını kaptı.` : 'Yarım kalan çarkın ödülü hesabına eklendi.', 'cark');
+    toast(owed.some(r => r.type === 'treasure') ? 'Hazine çarkı seni bekliyor: Çark düğmesine dokun.' : owed.some(r => r.type === 'sandik') ? 'Çark sandığı seni bekliyor: Çark düğmesine dokun.' : owed.length > 1 ? `Yarım kalan ${owed.length} çevirişin sonucu hesabına işlendi.` : type === 'bos' ? 'Yarım kalan çarktan eski bir çizme çıktı.' : type === 'marti' && val ? `Yarım kalan çarkta martı ${val} elmasını kaptı.` : 'Yarım kalan çarkın ödülü hesabına eklendi.', 'cark');
   }, []);
 
   const buyBoost = (type, minutes, cost) => {
@@ -1208,7 +1232,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
 
   const questProgress = { ...stats, maxLevel, playerLevel, earned: totalEarnedCoins, chests: chestsOpened, bought: shipsBought, played: Math.floor(clock.played / 60000), treasure: items.length, bigBuy: Object.keys(purchaseCounts).reduce((n, l) => n + (Number(l) >= BIG_LEVEL ? purchaseCounts[l] : 0), 0) };
   // Unvanlar: yeni açılan duyurulur, girişte zaten açık olanlar duyurulmaz
-  const titleProgress = { ...questProgress, top: topLevel, skins: skins.length, port: harborTotal(port) };
+  const titleProgress = { ...questProgress, top: topLevel, skins: countFeatured(skins), port: harborTotal(port) };
   const earnedTitles = TITLES.filter(t => isEarned(t, titleProgress)).map(t => t.key).join();
   const knownTitles = useRef(earnedTitles);
   useEffect(() => {
@@ -1296,7 +1320,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
     setSkins(list => [...list, key]);
     setSkin(key);
     play('win');
-    toast(`${s.name} artık senin. Avantajları işlemeye başladı.`, 'tema');
+    toast(`${s.name} artık senin.${Object.keys(s.perks).length ? ' Avantajları işlemeye başladı.' : ''}`, 'tema');
   };
   useEffect(() => {
     if (!canReceive) return;
@@ -1985,10 +2009,12 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
       </Panel>
 
       {/* ÇARK MODALI */}
-      <Panel visible={isSpinOpen} width={400} icon={isTreasureWheel ? 'hazine' : 'cark'} title={isTreasureWheel ? 'Hazine çarkı' : 'Kaptanın çarkı'} subtitle={isTreasureWheel ? 'Kalıcı bir hazine kazan' : 'Dümeni çevir'} chip={['elmas', formatGems(diamonds)]} onClose={() => { if (!isSpinning) setIsSpinOpen(false); }}>
-        {isTreasureWheel
-          ? <SpinWheel key="hazine" isTreasure spins={keys} rewards={TREASURES} owned={items} onStart={handleTreasureStart} onFinish={handleSpinFinish} onBack={() => setIsTreasureWheel(false)} />
-          : <SpinWheel key="cark" rewards={SPIN_REWARDS} diamonds={diamonds} cost={spinCost} spins={0} isWaiting={keys > 0} owned={items} onStart={handleSpinStart} onFinish={handleSpinFinish} />}
+      <Panel visible={isSpinOpen} width={400} icon={wheel === 'sandik' ? 'carksandigi' : wheel} title={{ cark: 'Kaptanın çarkı', hazine: 'Hazine çarkı', sandik: 'Çark sandığı' }[wheel]} subtitle={{ cark: 'Dümeni çevir', hazine: 'Kalıcı bir hazine kazan', sandik: 'İçinde tema var' }[wheel]} chip={['elmas', formatGems(diamonds)]} onClose={() => { if (!isSpinning) setIsSpinOpen(false); }}>
+        {wheel === 'sandik'
+          ? <ThemeChest left={boxes} active={skin} isQuick={isSkipOn()} onOpen={openThemeChest} onUse={(key) => { setSkin(key); play('buy'); }} onBack={() => setWheel('cark')} />
+          : wheel === 'hazine'
+          ? <SpinWheel key="hazine" isTreasure spins={keys} rewards={TREASURES} owned={items} onStart={handleTreasureStart} onFinish={handleSpinFinish} onBack={() => setWheel('cark')} />
+          : <SpinWheel key="cark" rewards={SPIN_REWARDS} diamonds={diamonds} cost={spinCost} spins={0} waitText={{ hazine: 'Hazine çarkı açılıyor…', sandik: 'Çark sandığı açılıyor…' }[nextWheel]} owned={items} onStart={handleSpinStart} onFinish={handleSpinFinish} />}
       </Panel>
 
       {/* GÜÇLENDİRME MODALI */}

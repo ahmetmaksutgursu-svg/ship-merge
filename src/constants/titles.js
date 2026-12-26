@@ -12,7 +12,7 @@ export const TITLES = [
   { key: 'kurt', name: 'Deniz Kurdu', stat: 'played', need: 900, tier: 'nadir', icon: 'pusula', how: '15 saat oyna' },
   { key: 'yuzler', name: 'Yüzler Kulübü', stat: 'top', need: 100, tier: 'nadir', icon: 'kupa', how: '100. seviye gemiye ulaş' },
   { key: 'tugra', name: 'Tuğra\'nın Kâbusu', stat: 'boss', need: 10, tier: 'efsane', icon: 'melih', how: 'Korsan Melih Tuğra\'yı 10 kez yen' },
-  { key: 'moda', name: 'Yedi Denizin Şıkı', stat: 'skins', need: 5, tier: 'efsane', icon: 'tema', how: '5 deniz temasını da al' },
+  { key: 'moda', name: 'Yedi Denizin Şıkı', stat: 'skins', need: 5, tier: 'efsane', icon: 'tema', how: 'Destansı ya da efsanevi 5 deniz teması topla' },
   { key: 'sadik', name: 'Sadık Kaptan', stat: 'dailies', need: 30, tier: 'efsane', icon: 'gunluk', how: 'Günlük ödülü 30 kez al' },
   { key: 'reis', name: 'Liman Reisi', stat: 'port', need: 25, tier: 'efsane', icon: 'liman', how: 'Limandaki bütün binaları son kademeye çıkar' },
   { key: 'hazine', name: 'Hazine Bekçisi', stat: 'treasure', need: 13, tier: 'efsane', icon: 'hazine', how: '13 hazinenin hepsini topla' },

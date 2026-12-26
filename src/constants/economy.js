@@ -37,22 +37,23 @@ export const lapGems = (maxLevel, extra = 0) => (maxLevel >= GEM_LAP_FROM ? 1 : 
 // Bu seviyelere ilk kez ulaşınca bir kez verilen elmas
 export const MILESTONES = { 50: 50, 100: 100, 150: 150, 200: 1000 };
 
-// --- Çark --- weight: yüzde şans (toplam 100). treasure: hazine çarkını açar (items.js). Altın ödülü filoyla büyür (base: Lv.5'teki miktar).
+// --- Çark --- weight: yüzde şans (toplam 100). treasure: hazine çarkını, sandik: içinden tema çıkan çark sandığını açar (items.js, skins.js). Altın ödülü filoyla büyür (base: Lv.5'teki miktar).
 // Geri gelen elmas ile altın ve güçlendirmenin elmas karşılığı birlikte SPIN_COST'un altında kalmalı, yoksa üst üste çeviren kâr eder; tools/denge.mjs bunu yazar.
-// trol: %12 şansla boş ya da martı gelir.
+// trol: %13 şansla boş ya da martı gelir.
 export const SPIN_COST = 5;
 export const spinCoins = (base, maxLevel) => Math.floor(base * Math.max(1 / 3, coinRate(maxLevel) / coinRate(5)));
 export const SPIN_PRIZES = [
-  { type: 'coin', base: 1500, weight: 21, rarity: 'sik' },
+  { type: 'coin', base: 1500, weight: 22, rarity: 'sik' },
   { type: 'marti', val: 2, weight: 4, rarity: 'trol' }, // martı elmas kapar
-  { type: 'diamond', val: 3, weight: 15, rarity: 'sik' },
+  { type: 'diamond', val: 3, weight: 12, rarity: 'sik' },
   { type: 'speed', val: 180e3, weight: 1, rarity: 'efsane' },
-  { type: 'income', val: 45e3, weight: 6.5, rarity: 'nadir' },
+  { type: 'income', val: 45e3, weight: 5.5, rarity: 'nadir' },
   { type: 'coin', base: 3000, weight: 19, rarity: 'sik' },
   { type: 'diamond', val: 50, weight: 1.5, rarity: 'efsane' },
   { type: 'speed', val: 45e3, weight: 9, rarity: 'nadir' },
-  { type: 'bos', weight: 8, rarity: 'trol' }, // eski çizme: hiçbir şey vermez
-  { type: 'coin', base: 7500, weight: 10, rarity: 'sik' },
+  { type: 'bos', weight: 9, rarity: 'trol' }, // eski çizme: hiçbir şey vermez
+  { type: 'sandik', weight: 4, rarity: 'tema' },
+  { type: 'coin', base: 7500, weight: 8, rarity: 'sik' },
   { type: 'ship', below: 2, weight: 3, rarity: 'nadir' }, // üst seviyelerde çarkın en değerli dilimi, artırma; en yüksek geminin 2 seviye altında bir gemi
   { type: 'treasure', weight: 2, rarity: 'hazine' },
 ];
@@ -97,12 +98,12 @@ export const rollRaid = (rnd = Math.random()) => pick(RAID_PRIZES, rnd);
 // --- Ziyaretçiler --- süreler oyun saatiyle işler; aynı anda tek olay olur, aralarında en az EVENT_GAP geçer
 export const EVENT_GAP = 15e3;
 export const VISIT_STAYS = 30e3; // cevap beklediği süre
-// Kaşif: elması borç alır, SCOUT_OUT sonra döner. Ortalama 8,5 elmas getirir (10 verilir): elmas kaynağı olmaz, şans oyunudur.
+// Kaşif: elması borç alır, SCOUT_OUT sonra döner. Yarı yarıya 17-18 ya da 2-3 getirir; ortalaması verdiğin 10 elmastır: elmas kaynağı olmaz, şans oyunudur.
 export const SCOUT_EVERY = 5 * 60e3;
 export const SCOUT_OUT = 2 * 60e3;
 export const SCOUT_COST = 10;
 export const SCOUT_FROM = 5;
-export const rollScout = (rnd = Math.random()) => (rnd < 0.4 ? (rnd < 0.2 ? 17 : 18) : (rnd < 0.7 ? 2 : 3));
+export const rollScout = (rnd = Math.random()) => (rnd < 0.5 ? (rnd < 0.25 ? 17 : 18) : (rnd < 0.75 ? 2 : 3));
 // Korsan kaptan: haraç verilmezse filosu saldırır. Süre bitince batmayan her gemi eldeki altının FLEET_STEAL kadarını çalar.
 export const TAX_EVERY = 10 * 60e3;
 export const TAX_COST = 5;

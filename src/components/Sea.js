@@ -29,6 +29,16 @@ const CSS = `
 @keyframes sea-kor { 0% { opacity: 0; transform: translate3d(0,0,0) } 12% { opacity: 1 } 70% { opacity: .8 } 100% { opacity: 0; transform: translate3d(var(--kay), -88vh, 0) scale(.4) } }
 .sea-isi { left: 5%; width: 90%; height: 46%; background: radial-gradient(closest-side, rgba(255,106,20,.42), rgba(255,80,10,0)); animation: sea-isi 6s ease-in-out infinite alternate }
 @keyframes sea-isi { from { opacity: .15; transform: scale(.92) } to { opacity: .85; transform: none } }
+@keyframes sea-savrul { from { transform: translate3d(0,0,0) rotate(0) } 50% { transform: translate3d(calc(var(--kay) * -1), 52vh, 0) rotate(260deg) } to { transform: translate3d(var(--kay), 104vh, 0) rotate(560deg) } }
+.sea-yaprak { top: -14px; border-radius: 80% 10% 80% 10%; animation: sea-savrul linear infinite }
+.sea-kabar { bottom: -14px; border-radius: 50%; border: 1px solid rgba(214,255,248,.75); background: radial-gradient(circle at 32% 30%, rgba(255,255,255,.75), rgba(255,255,255,.06) 45%); box-sizing: border-box; opacity: 0; animation: sea-kabar linear infinite }
+@keyframes sea-kabar { 0% { opacity: 0; transform: translate3d(0,0,0) scale(.6) } 14% { opacity: .75 } 78% { opacity: .6 } 100% { opacity: 0; transform: translate3d(var(--kay), -92vh, 0) } }
+.sea-perde { height: 52%; animation: sea-perde ease-in-out infinite alternate }
+@keyframes sea-perde { from { opacity: .2; transform: translate3d(-22px, 0, 0) scaleY(.86) } to { opacity: .8; transform: translate3d(24px, 0, 0) } }
+.sea-sis { width: 90%; height: 26%; animation: sea-sis ease-in-out infinite alternate }
+@keyframes sea-sis { from { opacity: .35; transform: translate3d(-34%, 0, 0) } to { opacity: .85; transform: translate3d(38%, 0, 0) } }
+.sea-damla { top: -24px; width: 1.5px; height: 17px; border-radius: 1px; background: linear-gradient(rgba(224,240,248,0), rgba(224,240,248,.5)); animation: sea-damla linear infinite }
+@keyframes sea-damla { to { transform: translate3d(-16px, 106vh, 0) } }
 .sea-sakin { position: absolute; inset: 0; opacity: .5 } .sea-sakin i { animation-duration: 8s !important }
 @media (prefers-reduced-motion: reduce) { .sea { display: none } }
 `;
@@ -39,7 +49,17 @@ const FISH = [['🐟', 30, 12, 0, 'flip'], ['🐠', 120, 10, -4, 'back'], ['🐡
 // Temaların ortam süsleri. Yerler sabittir (her açılışta aynı), hepsi yalnızca transform/opacity ile oynar.
 const spread = (n, make) => Array.from({ length: n }, (_, i) => { const f = (k) => ((i + 1) * k) % 1; return make(i, f(0.618), f(0.7549), f(0.5698)); });
 const shine = (color, size, blur) => (i, a, b, c) => <i key={i} className="sea-parla" style={{ left: `${4 + a * 92}%`, top: `${14 + b * 70}%`, width: size + c * size, height: size + c * size, background: `radial-gradient(${color} 25%, transparent ${blur}%)`, animationDuration: `${2.6 + c * 3.4}s`, animationDelay: `${-a * 6}s` }} />;
+const leaves = (colors, size) => (i, a, b, c) => <i key={i} className="sea-yaprak" style={{ left: `${a * 104 - 2}%`, width: size + c * 4, height: size + c * 4, background: colors[i % colors.length], opacity: 0.8, '--kay': `${20 + b * 34}px`, animationDuration: `${12 + b * 9}s`, animationDelay: `${-c * 21}s` }} />;
+const mist = (cls, color, left, top, time, delay, width) => <i key={`${cls}${left}${top}`} className={cls} style={{ left, top, width, background: `radial-gradient(closest-side, ${color}, transparent)`, animationDuration: `${time}s`, animationDelay: `${delay}s` }} />;
 const EXTRA = {
+  atlantis: () => [...spread(13, (i, a, b, c) => <i key={`k${i}`} className="sea-kabar" style={{ left: `${3 + a * 94}%`, width: 5 + c * 8, height: 5 + c * 8, '--kay': `${b * 50 - 25}px`, animationDuration: `${10 + b * 8}s`, animationDelay: `${-c * 18}s` }} />), ...spread(7, shine('#ffe6a8', 4, 72))],
+  kutup: () => [mist('sea-perde', 'rgba(80,240,176,.30)', '26%', '4%', 9, 0, '34%'), mist('sea-perde', 'rgba(140,130,240,.28)', '46%', '34%', 12, -5, '32%'), mist('sea-perde', 'rgba(80,226,200,.24)', '30%', '52%', 10, -7, '34%'), ...spread(9, shine('#d8fff0', 3, 74))],
+  sakura: () => spread(15, leaves(['#ffd3de', '#ffc0d0', '#fdeaee'], 7)),
+  hayalet: () => [mist('sea-sis', 'rgba(178,208,196,.30)', '5%', '12%', 17, 0), mist('sea-sis', 'rgba(178,208,196,.26)', '5%', '44%', 22, -9), mist('sea-sis', 'rgba(178,208,196,.28)', '5%', '70%', 19, -14), <div key="f" className="sea-sakin" style={{ opacity: 0.8 }}>{spread(9, shine('#7dffb4', 6, 74))}</div>],
+  sonbahar: () => spread(10, leaves(['#d98a3a', '#c25c3c', '#dcb850'], 7)),
+  lavanta: () => spread(9, shine('#f4eaff', 4, 74)),
+  vaha: () => spread(10, shine('#fff2c0', 4, 74)),
+  yagmur: () => spread(20, (i, a, b, c) => <i key={i} className="sea-damla" style={{ left: `${a * 104}%`, animationDuration: `${1.1 + b * 0.6}s`, animationDelay: `${-c * 1.7}s` }} />),
   gunbatimi: () => spread(16, shine('#fff3c4', 5, 72)),
   mehtap: () => spread(18, shine('#8df8ff', 6, 72)),
   buzul: () => spread(20, (i, a, b, c) => <i key={i} className="sea-kar" style={{ left: `${a * 104 - 2}%`, width: 4 + c * 6, height: 4 + c * 6, '--kay': `${b * 60 - 30}px`, animationDuration: `${9 + b * 8}s`, animationDelay: `${-c * 17}s` }} />),

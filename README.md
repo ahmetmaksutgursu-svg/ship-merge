@@ -14,7 +14,7 @@ Aynı gemileri birleştirip 200 seviyelik bir filo kurduğun, tarayıcıda çal�
 - Her gece yenilenen üç günlük görev ve sandığı, günlük ödüller
 - Beşerli temalara ayrılmış gemi albümü
 - 80. seviyeden sonra en yüksek geminin her 25 turunda elmas
-- Elmasla alınan 5 deniz teması (Galaksi Okyanusu, Volkanın Kalbi, Mehtap, Buzul Denizi, Günbatımı Körfezi): bütün ekranı değiştirir, kalıcı avantaj verir
+- 13 deniz teması: 4 efsanevi (Kayıp Atlantis, Kutup Işıkları, Galaksi Okyanusu, Volkanın Kalbi), 5 destansı (Mehtap, Buzul Denizi, Günbatımı Körfezi, Sakura Körfezi, Hayalet Koyu) ve 4 sıradan. Bütün ekranı değiştirir; efsanevi ve destansı olanlar kalıcı avantaj verir. Elmasla alınır ya da çark sandığından çıkar
 - Elmasla yükseltilen 5 bina (Liman) ve oynadıkça açılan, sıralamada görünen 16 unvan
 - Yeni oyuncuya adım adım giriş rehberi
 - Elmas borç isteyen Keşifçi Oruçhan, haraç isteyen Kaptan Demirkanca ve filosu
