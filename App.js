@@ -3,6 +3,10 @@ import { StyleSheet, View, Text, TouchableOpacity, Image, StatusBar, useWindowDi
 import { Backdrop, Chest, Draggable, LapRunner, Sea } from './src/components/Sea';
 import { LinearGradient } from 'expo-linear-gradient';
 import ThemeShop, { ThemeTry } from './src/components/ThemeShop';
+import { harborList, harborPerks, harborTotal } from './src/constants/harbor';
+import { TITLES, isEarned } from './src/constants/titles';
+import Harbor from './src/components/Harbor';
+import Titles, { TitleRow } from './src/components/Titles';
 import { DEFAULT_SKIN, LOOKS, perksOf, skinOf, veteranGems } from './src/constants/skins';
 import SpinWheel, { isSkipOn } from './src/components/SpinWheel';
 import MathCheck from './src/components/MathCheck';
@@ -613,7 +617,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
   }, []);
 
   // Görev sayaçları
-  const [stats, setStats] = useState(() => ({ merges: 0, spins: 0, boosts: 0, deals: 0, fleet: 0, track: 0, dailies: 0, spent: 0, exchange: 0, combo: 0, income: 0, floor: 0, bigMerge: 0, hugeMerge: 0, lapGems: 0, raids: 0, ...from('stats', {}) }));
+  const [stats, setStats] = useState(() => ({ merges: 0, spins: 0, boosts: 0, deals: 0, fleet: 0, track: 0, dailies: 0, spent: 0, exchange: 0, combo: 0, income: 0, floor: 0, bigMerge: 0, hugeMerge: 0, lapGems: 0, raids: 0, boss: 0, marti: 0, ...from('stats', {}) }));
   const bump = (key, n = 1) => setStats(s => ({ ...s, [key]: s[key] + n }));
   const countMerge = (level) => { bump('merges'); if (level >= BIG_LEVEL) bump('bigMerge'); if (level >= HUGE_LEVEL) bump('hugeMerge'); }; // level: birleşen gemilerin seviyesi
   const spendGems = (n) => { setDiamonds(d => d - n); bump('spent', n); };
@@ -710,7 +714,11 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
   const [trying, setTrying] = useState(null); // mağazada önizlenen tema; kaydedilmez, avantajı işlemez
   const view = trying || skin;
   const look = LOOKS[view];
-  const perks = useMemo(() => perksOf(skins), [skins]);
+  const [port, setPort] = useState(() => from('liman', {})); // liman binalarının kademeleri (harbor.js)
+  const [title, setTitle] = useState(() => from('unvan', null)); // seçili unvan (titles.js)
+  const [isPortOpen, setIsPortOpen] = useState(false);
+  const [isTitlesOpen, setIsTitlesOpen] = useState(false);
+  const perks = useMemo(() => perksOf(skins, harborPerks(port)), [skins, port]);
   const perksRef = useRef(perks);
   perksRef.current = perks;
   const goldBonus = itemBonus(items) + perks.bonus; // yüzde
@@ -760,7 +768,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
   const [saveFailed, setSaveFailed] = useState(false);
   snapshotRef.current = player && player.type === 'google' ? {
     id: player.id,
-    data: { name: player.name, stats, clock, coins, diamonds, playerLevel, playerXp, soundEnabled, soundVolume, musicEnabled, musicVolume, vibrationEnabled, topLevel, registerDate, totalEarnedCoins, chestsOpened, shipsBought, currentDailyDay, lastClaimTime, claimedStages, purchaseCounts, items, temalar: skins, tema: skin, telafi: isRepaid, turBilgi: knowsLaps, hazineHakki: keys, album, odul: milestones, gunluk: daily, hediye: gift, grid, trackShips, isQuizOpen },
+    data: { name: player.name, stats, clock, coins, diamonds, playerLevel, playerXp, soundEnabled, soundVolume, musicEnabled, musicVolume, vibrationEnabled, topLevel, registerDate, totalEarnedCoins, chestsOpened, shipsBought, currentDailyDay, lastClaimTime, claimedStages, purchaseCounts, items, temalar: skins, tema: skin, liman: port, unvan: title, telafi: isRepaid, turBilgi: knowsLaps, hazineHakki: keys, album, odul: milestones, gunluk: daily, hediye: gift, grid, trackShips, isQuizOpen },
   } : null;
   const persist = () => {
     const s = snapshotRef.current;
@@ -838,6 +846,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
     active: !!player && !isTakenOver && !status.yasak && cloud.status !== 'taken',
     account: player && player.type === 'google' ? player.id : null,
     name: playerName,
+    title,
     score: Math.floor(totalEarnedCoins),
     open: isLeaderboardOpen,
   });
@@ -864,7 +873,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
 
   const [isBoostMenuOpen, setIsBoostMenuOpen] = useState(false);
   const [isShareOpen, setIsShareOpen] = useState(false);
-  const isPanelOpen = isAdminOpen || isShopOpen || isGoldOpen || isGemOpen || isSettingsOpen || isProfileOpen || isDailyOpen || isLeaderboardOpen || isSpinOpen || isBoostMenuOpen || isOfferOpen || isAlbumOpen || isThemesOpen || isShareOpen || away !== null;
+  const isPanelOpen = isAdminOpen || isShopOpen || isGoldOpen || isGemOpen || isSettingsOpen || isProfileOpen || isDailyOpen || isLeaderboardOpen || isSpinOpen || isBoostMenuOpen || isOfferOpen || isAlbumOpen || isThemesOpen || isPortOpen || isTitlesOpen || isShareOpen || away !== null;
 
   // İlk giriş rehberi yalnızca hiç birleştirme yapmamış yeni oyuncuya
   const [isGuide, setIsGuide] = useState(() => !isGuideSeen() && topLevel === 1 && stats.merges === 0);
@@ -925,7 +934,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
     if (hp > 0) return;
     bump('raids');
     play('win');
-    if (r.boss) { clock.boss = 0; toast(`Korsan Melih Tuğra'yı yendin! ${BOSS_GEMS} elmas senin.`, 'melih'); }
+    if (r.boss) { clock.boss = 0; bump('boss'); toast(`Korsan Melih Tuğra'yı yendin! ${BOSS_GEMS} elmas senin.`, 'melih'); }
     else if (r.isFleet) { if (raidRef.current.ships.every(s => s.end)) toast('Korsan filosu battı, ganimet senin!', 'korsan'); }
     else if (loot.icon === 'sandik') toast(freeSlots > 0 ? 'Korsan battı: sandığı senin!' : 'Korsan battı. Sandığı yer açılınca inecek.', 'sandik');
     else toast(`Korsan battı: ${loot.text} ${loot.name}`, loot.icon);
@@ -1089,7 +1098,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
     else if (reward.type === 'speed') addSpeedBoost(reward.val);
     else if (reward.type === 'income') addIncomeBoost(reward.val);
     else if (reward.type === 'ship') giveShip(reward.val);
-    else if (reward.type === 'marti') setDiamonds(d => Math.max(0, d - reward.val));
+    else if (reward.type === 'marti') { setDiamonds(d => Math.max(0, d - reward.val)); bump('marti'); }
     else if (reward.type === 'treasure') setKeys(n => n + 1);
     else if (reward.type === 'item') {
       if (items.includes(reward.key)) setDiamonds(d => d + reward.val);
@@ -1198,6 +1207,16 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
   }, [isCombo]);
 
   const questProgress = { ...stats, maxLevel, playerLevel, earned: totalEarnedCoins, chests: chestsOpened, bought: shipsBought, played: Math.floor(clock.played / 60000), treasure: items.length, bigBuy: Object.keys(purchaseCounts).reduce((n, l) => n + (Number(l) >= BIG_LEVEL ? purchaseCounts[l] : 0), 0) };
+  // Unvanlar: yeni açılan duyurulur, girişte zaten açık olanlar duyurulmaz
+  const titleProgress = { ...questProgress, top: topLevel, skins: skins.length, port: harborTotal(port) };
+  const earnedTitles = TITLES.filter(t => isEarned(t, titleProgress)).map(t => t.key).join();
+  const knownTitles = useRef(earnedTitles);
+  useEffect(() => {
+    const old = knownTitles.current.split(',');
+    const fresh = TITLES.find(t => earnedTitles.split(',').includes(t.key) && !old.includes(t.key));
+    knownTitles.current = earnedTitles;
+    if (fresh) toast(`Yeni unvan: ${fresh.name}. Görevler penceresinden seçebilirsin.`, fresh.icon);
+  }, [earnedTitles]);
   const questList = QUESTS.filter(q => !q.from || topLevel >= q.from).map((q, order) => {
     const claimed = claimedStages[q.key] || 0;
     const done = claimed >= q.stages.length;
@@ -1262,6 +1281,14 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
     play('reward');
     toast(`Usta kaptanlara hediye: ${gems} elmas! Tema mağazasına göz at.`, 'elmas');
   }, [isRepaid, canReceive]);
+  const buyPort = (key) => {
+    const b = harborList(port).find(x => x.key === key);
+    if (!b || !b.cost || diamonds < b.cost || !once(`liman${key}${b.level}`)) return;
+    spendGems(b.cost);
+    setPort(p => ({ ...p, [key]: b.level + 1 }));
+    play('win');
+    toast(`${b.name} ${b.level + 1}. kademede: ${b.text((b.level + 1) * b.step)}`, key);
+  };
   const buySkin = (key) => {
     const s = skinOf(key);
     if (skins.includes(key) || diamonds < s.cost || !once(`gorunum${key}`)) return;
@@ -1563,12 +1590,12 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
         {renderSidebarButton('gorev', 'Görevler', () => setIsProfileOpen(true), hasUnclaimedQuests || (!!daily && daily.boxes > 0))}
         {renderSidebarButton('gunluk', 'Günlük', () => setIsDailyOpen(true), timeRemainingStr === 'ALINABİLİR')}
         {renderSidebarButton('album', 'Albüm', () => setIsAlbumOpen(true), readyThemes(topLevel, album).length > 0)}
-        {renderSidebarButton('kupa', 'Sıralama', () => setIsLeaderboardOpen(true))}
+        {renderSidebarButton('liman', 'Liman', () => setIsPortOpen(true))}
       </View>
 
       {/* SAĞ YAN BAR */}
       <View style={[styles.rightSidebar, { gap: sideGap }]}>
-        <TouchableOpacity style={[styles.sidebarBtn, { height: sideH }]} onPress={() => setIsLeaderboardOpen(true)} aria-label="Sıran">
+        <TouchableOpacity style={[styles.sidebarBtn, { height: sideH }]} onPress={() => setIsLeaderboardOpen(true)} aria-label="Sıralama">
           <LinearGradient colors={['#8A5A12', '#4A2C08', '#2A1804']} style={[styles.sidebarBtnBg, { borderColor: '#FFD873', borderBottomColor: '#1C0F02' }]}>
             <View style={styles.sidebarShine} />
             <Ico n="madalya" s={Math.min(34, sideH - 24)} />
@@ -1711,6 +1738,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
 
       {/* --- MODALLAR --- */}
       <Panel visible={isProfileOpen} width={500} icon="gorev" title="Görevler" subtitle={`Seviye ${playerLevel}, ${formatNumber(playerXp)} / ${formatNumber(getXpRequirement(playerLevel))} XP`} chip={['elmas', formatGems(diamonds)]} onClose={() => setIsProfileOpen(false)}>
+            <TitleRow title={title} progress={titleProgress} onOpen={() => { setIsProfileOpen(false); setIsTitlesOpen(true); }} />
             {daily && <DailyTasks list={tasks} boxes={daily.boxes} format={formatNumber} describe={boxText} onOpen={openBox} />}
             <View>
               {questList.map(q => {
@@ -1917,6 +1945,12 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
       </Panel>
 
       {/* TEMA MAĞAZASI */}
+      <Panel visible={isPortOpen} width={460} icon="liman" title="Liman" subtitle="Binaları elmasla yükselt" chip={['elmas', formatGems(diamonds)]} footer="Etkiler kalıcıdır; hazinelerin ve temaların etkisine eklenir." onClose={() => setIsPortOpen(false)}>
+        <Harbor port={port} diamonds={diamonds} onBuy={buyPort} />
+      </Panel>
+      <Panel visible={isTitlesOpen} width={460} icon="madalya" title="Unvanlar" subtitle="Oynadıkça açılır" footer="Seçtiğin unvan, sıralamaya katıldıysan adının altında herkese görünür." onClose={() => setIsTitlesOpen(false)}>
+        <Titles title={title} progress={titleProgress} onPick={(key) => { setTitle(key); play('buy'); }} />
+      </Panel>
       <Panel visible={isThemesOpen} width={460} icon="tema" title="Temalar" subtitle="Denizini değiştir" chip={['elmas', formatGems(diamonds)]} footer="Avantajlar kalıcıdır ve birikir. Görünümü değiştirsen de sürer." onClose={() => setIsThemesOpen(false)}>
         <ThemeShop owned={skins} active={skin} diamonds={diamonds} onBuy={buySkin} onUse={(key) => { setSkin(key); play('buy'); }} onTry={(key) => { setTrying(key); setIsThemesOpen(false); }} />
       </Panel>
@@ -1936,6 +1970,7 @@ function GameScreen({ accountId, saved, onGoogle, onSignOut, onReload }) {
       {/* SIRALAMA MODALI */}
       <Panel visible={isLeaderboardOpen} width={480} icon="kupa" title="Küresel sıralama" subtitle="En çok altın kazanan 50 kaptan" onClose={() => setIsLeaderboardOpen(false)}>
             <Leaderboard
+              onTitles={() => { setIsLeaderboardOpen(false); setIsTitlesOpen(true); }}
               ranking={ranking}
               account={player && player.type === 'google' ? player.id : null}
               format={formatNumber}

@@ -54,11 +54,11 @@ export const deleteRanking = async (id) => {
 };
 
 // account: Google hesabının kayıt anahtarı; misafirde null
-export function useRanking({ active, account, name, score, open }) {
+export function useRanking({ active, account, name, title, score, open }) {
   const [data, setData] = useState({ status: RANK_URL ? 'loading' : 'off', joined: false, top: [], rank: null, best: 0, lag: 0, message: '' });
   const [joins, setJoins] = useState(0);
   const latest = useRef(null);
-  latest.current = { account, name, score };
+  latest.current = { account, name, title, score };
 
   useEffect(() => {
     const f = () => setJoins((n) => n + 1);
@@ -75,7 +75,7 @@ export function useRanking({ active, account, name, score, open }) {
       const token = readToken(p.account);
       try {
         const r = token
-          ? await call('POST', '/puan', { token, body: { name: p.name, score: p.score, yeni: !!(readRecord(p.account) || {}).yeni } })
+          ? await call('POST', '/puan', { token, body: { name: p.name, unvan: p.title || null, score: p.score, yeni: !!(readRecord(p.account) || {}).yeni } })
           : await call('GET', '/sira');
         if (token && readToken(p.account) === token) writeRecord(p.account, { t: token });
         if (alive) setData({ status: 'ok', joined: !!token, top: r.top, rank: r.rank || null, best: r.best || 0, lag: token ? Math.max(0, p.score - r.best) : 0, message: '' });
@@ -88,7 +88,7 @@ export function useRanking({ active, account, name, score, open }) {
     sync();
     const timer = setInterval(sync, open ? OPEN_EVERY : readToken(account) ? IDLE_EVERY : GUEST_EVERY);
     return () => { alive = false; clearInterval(timer); };
-  }, [active, account, name, open, joins]);
+  }, [active, account, name, title, open, joins]);
 
   // İki yenileme arasında oyuncunun kendi satırı anlık puanıyla yer değiştirir
   return useMemo(() => {
@@ -96,7 +96,7 @@ export function useRanking({ active, account, name, score, open }) {
     const mine = Math.max(score - data.lag, data.best); // lag: sunucunun henüz doğrulamadığı puan
     const above = others.filter((r) => r.score > mine).length;
     const isComplete = data.top.length < TOP;
-    const list = data.joined ? [...others.slice(0, above), { me: true, name, score: mine }, ...others.slice(above)] : others;
+    const list = data.joined ? [...others.slice(0, above), { me: true, name, unvan: title, score: mine }, ...others.slice(above)] : others;
     const inList = isComplete || above < others.length;
     return {
       status: data.status,
@@ -107,5 +107,5 @@ export function useRanking({ active, account, name, score, open }) {
       rank: data.status === 'off' || data.status === 'loading' ? null : inList ? above + 1 : data.rank,
       rival: above > 0 && inList ? { name: others[above - 1].name, gap: others[above - 1].score - mine } : null,
     };
-  }, [data, score, name]);
+  }, [data, score, name, title]);
 }

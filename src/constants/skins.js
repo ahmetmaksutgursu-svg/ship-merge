@@ -27,9 +27,10 @@ const TEXT = {
 export const perkList = (skin) => Object.entries(skin.perks).map(([k, n]) => TEXT[k](n)); // [simge, yazı]
 
 // Sahip olunan temaların birleşik etkisi: bonus yüzde olarak, laps ve spin en iyisi (yoksa null), diğerleri kat sayı
-export const perksOf = (owned) => {
+// port: limanın katkısı (harbor.js harborPerks), aynı adlı avantajlara eklenir
+export const perksOf = (owned, port = {}) => {
   const list = SKINS.filter((s) => owned.includes(s.key)).map((s) => s.perks);
-  const sum = (k) => list.reduce((t, p) => t + (p[k] || 0), 0);
+  const sum = (k) => list.reduce((t, p) => t + (p[k] || 0), port[k] || 0);
   const best = (k) => list.reduce((m, p) => (p[k] && (!m || p[k] < m) ? p[k] : m), null);
   return { bonus: sum('bonus'), away: 1 + sum('away') / 100, chest: 1 - sum('chest') / 100, loot: 1 + sum('loot') / 100, boost: 1 + sum('boost') / 100, market: 1 - sum('market') / 100, laps: best('laps'), spin: best('spin') };
 };

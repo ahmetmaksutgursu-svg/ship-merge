@@ -2,6 +2,7 @@ import React, { useState } from 'react';
 import Ico from './Ico';
 import { GoogleButton } from './AuthScreen';
 import { toast } from './Toast';
+import { TITLE_COLOR, titleBy } from '../constants/titles';
 import { PRIVACY } from '../constants/privacy';
 import { heldCredential } from '../utils/api';
 import { deleteRanking, joinRanking } from '../utils/ranking';
@@ -21,14 +22,17 @@ const CSS = `
 .lb-step { margin-top: 9px; border-radius: 12px 12px 0 0; background: linear-gradient(#2a5590, rgba(20,48,92,.25)); box-shadow: inset 0 1px 0 rgba(255,255,255,.2) } .lb-seat:nth-child(1) .lb-step { height: 58px } .lb-seat:nth-child(2) .lb-step { height: 38px } .lb-seat:nth-child(3) .lb-step { height: 24px }
 .lb-bos .lb-coin { background: none !important; border: 2px dashed rgba(169,189,219,.5); color: #a9bddb; box-shadow: none } .lb-bos .lb-name { font-weight: 500; color: #a9bddb } .lb-ben .lb-name { color: #7fe3ff }
 .lb-row { display: flex; align-items: center; gap: 10px; padding: 11px 14px; border-radius: 12px } .lb-row:nth-child(odd) { background: rgba(255,255,255,.045) } .lb-row.lb-ben { background: rgba(0,200,240,.16); box-shadow: inset 0 0 0 1px rgba(127,227,255,.5) }
-.lb-no { width: 28px; font-weight: 700; color: #a9bddb; font-variant-numeric: tabular-nums } .lb-row .lb-name { flex: 1 }
+.lb-no { width: 28px; font-weight: 700; color: #a9bddb; font-variant-numeric: tabular-nums } .lb-row .lb-ad { flex: 1 } .lb-ad { min-width: 0 } .lb-unvan { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 11.5px; line-height: 1.3; font-weight: 700 } .lb-seat .lb-unvan { white-space: normal }
 .lb-foot { display: flex; flex-wrap: wrap; justify-content: center; gap: 0 18px; margin-top: 14px; font-size: 12px; color: #a9bddb } .lb-foot p { width: 100%; margin: 0; text-align: center }
 .lb-gizli h4 { margin: 0 0 3px; font-size: 14px; color: #ffd75e } .lb-gizli p { margin: 0 0 14px; font-size: 13px; line-height: 1.5; color: #d5e1f2 }
 `;
-const Name = ({ row }) => <div className="lb-name">{row.name}{row.me ? ' (Sen)' : ''}</div>;
+const Name = ({ row }) => {
+  const t = titleBy(row.unvan);
+  return <div className="lb-ad"><div className="lb-name">{row.name}{row.me ? ' (Sen)' : ''}</div>{t && <div className="lb-unvan" style={{ color: TITLE_COLOR[t.tier] }}>{t.name}</div>}</div>;
+};
 const Score = ({ row, format }) => <div className="lb-score"><Ico n="altin" s={16} />{format(row.score)}</div>;
 
-export default function Leaderboard({ ranking, account, format, onLogin, onRename }) {
+export default function Leaderboard({ ranking, account, format, onLogin, onRename, onTitles }) {
   const { status, joined, list, rank, rival, lag, message } = ranking;
   const [needsGoogle, setNeedsGoogle] = useState(false);
   const [showPrivacy, setShowPrivacy] = useState(false);
@@ -89,7 +93,7 @@ export default function Leaderboard({ ranking, account, format, onLogin, onRenam
                 <b style={{ fontSize: 16 }}>{rank ? `Bu puanla sıran #${rank} olurdu` : 'Henüz ilk 50 dışındasın'}</b>
                 {account ? (
                   <>
-                    <p>Katılırsan kaptan adın ve puanın yurt dışındaki sunucuda saklanır ve herkese görünür. İstediğin an çıkıp silebilirsin.</p>
+                    <p>Katılırsan kaptan adın, puanın ve seçersen unvanın yurt dışındaki sunucuda saklanır ve herkese görünür. İstediğin an çıkıp silebilirsin.</p>
                     {needsGoogle ? <GoogleButton onSuccess={handleJoin} /> : <button className="pn-gold" onClick={accept}>Kabul et ve katıl</button>}
                   </>
                 ) : <><p>Sıralamaya girmek için Google ile giriş yap.</p><button className="pn-gold" onClick={onLogin}>Giriş yap</button></>}
@@ -117,6 +121,7 @@ export default function Leaderboard({ ranking, account, format, onLogin, onRenam
       ))}
       <div className="lb-foot">
         {hasList && <p style={status === 'error' ? { color: '#ffb4a8' } : undefined}>{status === 'error' ? 'Bağlantı koptu, eski liste gösteriliyor.' : 'Liste 15 saniyede bir yenilenir.'}</p>}
+        {joined && <button className="pn-link" onClick={onTitles}>Unvanını seç</button>}
         <button className="pn-link" onClick={() => setShowPrivacy(true)}>Aydınlatma metni</button>
         {joined && (confirmLeave
           ? <button className="pn-link" style={{ color: '#ff9d8f', fontWeight: 700 }} onClick={leave}>Emin misin? Evet, çık ve sil</button>

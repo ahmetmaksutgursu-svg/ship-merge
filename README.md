@@ -15,6 +15,7 @@ Aynı gemileri birleştirip 200 seviyelik bir filo kurduğun, tarayıcıda çal�
 - Beşerli temalara ayrılmış gemi albümü
 - 80. seviyeden sonra en yüksek geminin her 25 turunda elmas
 - Elmasla alınan 5 deniz teması (Galaksi Okyanusu, Volkanın Kalbi, Mehtap, Buzul Denizi, Günbatımı Körfezi): bütün ekranı değiştirir, kalıcı avantaj verir
+- Elmasla yükseltilen 5 bina (Liman) ve oynadıkça açılan, sıralamada görünen 16 unvan
 - Yeni oyuncuya adım adım giriş rehberi
 - Elmas borç isteyen Keşifçi Oruçhan, haraç isteyen Kaptan Demirkanca ve filosu
 - 20 dakikada bir gelen güçlü rakip Korsan Melih Tuğra: yenersen 20 elmas, yenilirsen bir gemin gider

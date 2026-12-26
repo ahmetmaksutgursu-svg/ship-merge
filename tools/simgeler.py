@@ -616,7 +616,98 @@ def marti(s):  # çarkın hırsızı: gagasında elmasla kaçan martı
     s.plate(rot(rect(40, K - 108, 62, 18, 6), -14, 40, K - 108), '#33425a', b=5, sh=0, o=3, edge='#10182a')
 
 
-HEPSI = dict(cizme=cizme, marti=marti, tema=tema, melih=melih, melihgemi=melihgemi, boynuz=boynuz, hazine=hazine, barut=barut, harita=harita, kalkan=kalkan, dumen=dumen, kasif=kasif, kaptan=kaptan, korsan=korsan, durbun=durbun, kumsaati=kumsaati, muhur=muhur, fener=fener, album=album, pusula=pusula, altincapa=altincapa, inci=inci, disli=disli, amblem=amblem, ayar=ayar, gorev=gorev, gunluk=gunluk, kupa=kupa, madalya=madalya, cark=cark, simsek=simsek, altin=altin, elmas=elmas,
+def su(s, y):  # binaların altındaki deniz ve rıhtım
+    s.plate(rect(0, K + y, 344, 34, 9), '#7f8ea3', b=9, sh=7, o=4.6, edge='#1c2838', spec=.6)
+    s.plate(spline([(-186, K + y + 30), (-130, K + y + 14), (-74, K + y + 30), (-18, K + y + 14), (38, K + y + 30), (94, K + y + 14), (150, K + y + 30), (186, K + y + 18)], 8) + [(180, K + y + 62), (-180, K + y + 62)], '#1f9be0', b=10, sh=4, o=4.4, edge='#06324f', spec=.8)
+
+
+def liman(s):  # liman: çizgili deniz feneri, iskele ve gemi direği
+    for d in (-1, 1):
+        s.plate([(d * 20, K - 136), (d * 190, K - 180), (d * 190, K - 92)], '#ffe48a', b=4, sh=0, o=0, spec=.3)
+    s.plate([(-62, K + 122), (-40, K - 96), (40, K - 96), (62, K + 122)], '#f6f9fd', b=20, sh=9, o=5, edge='#1a2a40')
+    for a, b in ((-52, -6), (44, 88)):
+        w = lambda y: 40 + (y + 96) / 218 * 22
+        s.plate([(-w(a), K + a), (w(a), K + a), (w(b), K + b), (-w(b), K + b)], '#e0403a', b=16, sh=0, o=4, edge='#4d0c0a', spec=.6)
+    s.plate(rect(0, K - 104, 116, 22, 7), '#33425a', b=7, sh=6, o=4.4, edge='#0c1524')
+    s.plate(rect(0, K - 136, 70, 52, 8), '#ffd75e', b=14, sh=4, o=4.4, edge=GD, spec=1.2)
+    s.plate([(-54, K - 160), (0, K - 194), (54, K - 160)], '#e0403a', b=11, sh=5, o=4.6, edge='#4d0c0a', spec=.7)
+    s.plate(rect(0, K + 96, 34, 52, 14), '#33425a', b=5, sh=0, o=3.6, edge='#0c1524')
+    su(s, 134)
+
+
+def tersane(s):  # kızakta yapılan gemi gövdesi, iskele ve çekiç
+    for x in (-150, 150):
+        s.plate(rect(x, K - 6, 20, 262, 4), '#b8743a', b=6, sh=5, o=4, edge='#3a1c08')
+    s.plate(rect(0, K - 132, 340, 22, 5), '#c98f4e', b=7, sh=6, o=4, edge='#3a1c08')
+    s.plate(spline([(-128, K - 34), (-60, K - 12), (60, K - 12), (136, K - 52)], 10) + spline([(136, K - 52), (110, K + 50), (60, K + 92), (-70, K + 92), (-116, K + 44), (-128, K - 34)], 12), '#a8622c', b=24, sh=9, o=5, edge='#3a1c08', spec=.5, tex=tahta(26, .3))
+    s.line(spline([(-120, K + 4), (-50, K + 24), (60, K + 24), (124, K - 12)], 10), G, 9, 1, lit=.4)
+    s.plate(rect(0, K - 62, 13, 116, 3), '#7a4a20', b=4, sh=4, o=3.4, edge='#2c1606')
+    r = lambda p: rot(p, 36, 62, K - 58)
+    s.plate(r(rect(62, K - 24, 24, 150, 7)), '#d79a56', b=8, sh=8, o=4.6, edge='#3a1c08', spec=.5)
+    s.plate(r(rect(62, K - 104, 118, 54, 10)), '#9fb4cc', b=13, sh=8, o=4.8, edge='#1c2838', spec=1)
+    su(s, 118)
+
+
+def vinc(s):  # rıhtım vinci: kancasında hediye sandığı
+    s.plate([(-124, K + 122), (-104, K - 128), (-56, K - 128), (-36, K + 122)], '#f2b632', b=13, sh=9, o=5, edge=GD, spec=.7)
+    for y in (-84, -22, 40):
+        s.plate([(-94 - (y + 84) * .07, K + y), (-66 + (y + 84) * .07, K + y), (-62 + (y + 84) * .08, K + y + 38), (-98 - (y + 84) * .08, K + y + 38)], '#5a3608', b=4, sh=0, o=2.6, edge=GD)
+    s.plate([(-172, K - 152), (170, K - 190), (178, K - 160), (-172, K - 108)], '#ffc93f', b=10, sh=8, o=5, edge=GD, spec=.9)
+    s.plate(rect(-152, K - 106, 58, 56, 8), '#6f86a3', b=10, sh=6, o=4.4, edge='#1c2838')
+    s.plate(rect(-72, K - 92, 72, 54, 10), '#e0403a', b=11, sh=6, o=4.6, edge='#4d0c0a', spec=.6)
+    s.plate(rect(-62, K - 92, 34, 28, 5), '#9fe4ff', b=5, sh=0, o=3, edge='#0e3a5a', spec=1.1)
+    s.plate(rect(112, K - 108, 11, 132, 3), '#8b9bb0', b=3, sh=3, o=3.4, edge='#141e2e')
+    s.plate(rect(112, K + 10, 128, 96, 9), '#a8622c', b=11, sh=9, o=5, edge='#3a1c08', tex=tahta(26, .3))
+    s.plate(rect(112, K - 34, 138, 30, 8), '#c27a3a', b=10, sh=4, o=4.4, edge='#3a1c08')
+    s.plate(rect(112, K + 2, 30, 124, 4), G, b=7, sh=4, o=3.4, edge=GD, spec=.9)
+    su(s, 134)
+
+
+def kule(s):  # fırtına kulesi: taş kule, tepesinde şimşek
+    s.plate([(-80, K + 122), (-56, K - 62), (56, K - 62), (80, K + 122)], '#8fa0b8', b=18, sh=9, o=5, edge='#1a2436', tex=gecis('#64748c', K - 40, K + 130))
+    for x, y in ((-30, -18), (24, 14), (-34, 52), (36, 76)):
+        s.plate(rect(x, K + y, 42, 20, 5), '#a9b9cf', b=4, sh=0, o=2.4, edge='#3a4a63')
+    s.plate(rect(0, K + 92, 40, 62, 18), '#22304a', b=5, sh=0, o=4, edge='#0a1220')
+    s.plate(rect(0, K - 66, 156, 34, 7), '#6f86a3', b=10, sh=7, o=4.6, edge='#1a2436', spec=.8)
+    for x in (-60, 0, 60):
+        s.plate(rect(x, K - 92, 34, 30, 5), '#8fa0b8', b=7, sh=3, o=4, edge='#1a2436')
+    b = [(24, K - 196), (-58, K - 118), (-10, K - 118), (-30, K - 50), (58, K - 140), (10, K - 140)]
+    s.plate(b, '#ffd43a', b=11, sh=8, o=5, edge='#7a4a06', spec=1.3)
+    su(s, 134)
+
+
+def ambar(s):  # ambar: kapısı açık, içi altın dolu depo
+    s.plate(rect(0, K + 30, 288, 188, 6), '#b0442f', b=11, sh=9, o=5, edge='#3a0f08', tex=tahta(28, .25))
+    s.plate([(-172, K - 58), (-112, K - 146), (112, K - 146), (172, K - 58)], '#5d7087', b=15, sh=9, o=5, edge='#141e2e', spec=.7)
+    s.plate(rect(0, K - 62, 352, 20, 6), '#8b9bb0', b=7, sh=5, o=4, edge='#141e2e')
+    s.plate(ell(0, K - 100, 27), '#ffd75e', b=7, sh=3, o=4, edge=GD, spec=1)
+    s.plate(rect(0, K + 48, 168, 150, 8), '#2a1410', b=6, sh=0, o=5, edge='#1a0804')
+    for x, y, r in ((-46, 98, 33), (46, 98, 33), (0, 94, 35), (-24, 56, 30), (26, 54, 30), (2, 20, 27)):
+        madeni(s, x, K + y, r, 5)
+    for d in (-1, 1):
+        s.plate(rect(d * 112, K + 48, 54, 152, 5), '#d9663f', b=7, sh=6, o=4.4, edge='#3a0f08')
+        s.line([(d * 92, K - 20), (d * 132, K + 116)], '#f4e3c4', 8, 1, lit=0)
+    su(s, 134)
+
+
+def batarya(s):  # top bataryası: taş siperde altın çemberli top
+    for x in (-128, -52, 24, 100):
+        s.plate(rect(x + 14, K + 26, 54, 54, 6), '#8fa0b8', b=9, sh=6, o=4.6, edge='#1a2436')
+    r = lambda p: rot(p, -24, -20, K - 40)
+    s.plate(r([(-140, K - 86), (128, K - 72), (128, K - 8), (-140, K + 6)]), '#3a4558', b=26, sh=10, o=5, edge='#080d16', spec=1.1)
+    s.plate(r(ell(-146, K - 40, 28, 42)), '#2b3444', b=14, sh=4, o=4.6, edge='#080d16', spec=.8)
+    for x, h in ((-88, 94), (24, 82)):
+        s.plate(r(rect(x, K - 40, 24, h, 5)), G, b=8, sh=4, o=3.8, edge=GD, spec=1)
+    s.plate(r(rect(128, K - 40, 32, 88, 9)), '#4b5870', b=11, sh=6, o=4.8, edge='#080d16', spec=1.1)
+    s.plate(r(ell(146, K - 40, 9, 27)), '#05080e', b=3, sh=0, o=2)
+    s.plate(rect(0, K + 84, 336, 92, 8), '#74859c', b=12, sh=9, o=5, edge='#1a2436', tex=gecis('#55657c', K + 50, K + 130))
+    for x, y in ((-112, 66), (-30, 66), (58, 66), (-72, 104), (14, 104), (104, 104)):
+        s.plate(rect(x, K + y, 68, 27, 5), '#93a4bb', b=5, sh=0, o=2.6, edge='#3a4a63')
+    s.plate(ell(-52, K + 22, 44), '#a8622c', b=9, sh=6, o=4.8, edge='#3a1c08'); s.plate(ell(-52, K + 22, 14), G, b=5, sh=2, o=3.4, edge=GD, spec=1)
+    su(s, 134)
+
+
+HEPSI = dict(liman=liman, tersane=tersane, vinc=vinc, kule=kule, ambar=ambar, batarya=batarya, cizme=cizme, marti=marti, tema=tema, melih=melih, melihgemi=melihgemi, boynuz=boynuz, hazine=hazine, barut=barut, harita=harita, kalkan=kalkan, dumen=dumen, kasif=kasif, kaptan=kaptan, korsan=korsan, durbun=durbun, kumsaati=kumsaati, muhur=muhur, fener=fener, album=album, pusula=pusula, altincapa=altincapa, inci=inci, disli=disli, amblem=amblem, ayar=ayar, gorev=gorev, gunluk=gunluk, kupa=kupa, madalya=madalya, cark=cark, simsek=simsek, altin=altin, elmas=elmas,
              roket=roket, kese=kese, sandik=sandik, denizalti=denizalti, zincir=zincir, kasa=kasa, bayrak=bayrak, yildiz=yildizs, hesap=hesap)
 
 HEPSI.update({f'{f.__name__}_{k}': (lambda s, f=f, k=k: f(s, k)) for f in (korsan, melihgemi) for k in KORSAN if k != 'mercan'})
